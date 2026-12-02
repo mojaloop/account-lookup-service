@@ -237,6 +237,52 @@ sequenceDiagram
     ALS->>B: GET /parties/ACCOUNT_ID/{ID}
 ```
 
+#### Oracle cleanup during party lookups
+
+`test/integration/api/partiesOracleCleanup.test.js` covers the oracle mappings the ALS deletes on its own while
+it handles a lookup. Before deleting, the ALS checks that the mapping still points to the FSP it cannot reach, so the
+cleanup never removes another participant's mapping:
+
+- the oracle points to an external DFSP that has no proxy mapping: the ALS deletes the mapping and starts
+  inter-scheme discovery;
+- the lookup names an `FSPIOP-Destination` that is neither in the scheme nor mapped to a proxy, while the mapping
+  belongs to a participant: the mapping stays, and discovery still starts;
+- an external DFSP's error callback arrives through the proxy outside a discovery: the ALS deletes that DFSP's
+  mapping and forwards the error to the requester.
+
+It uses the `PERSONAL_ID` party id type with its own oracle at the mock proxy, which also plays the scheme's proxy.
+It runs on its own the same way:
+
+```bash
+npx jest --config=./jest-int.config.js --runInBand test/integration/api/partiesOracleCleanup.test.js
+```
+
+The first two tests:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as DFSP C (requester)
+    participant ALS
+    participant O as Oracle (mock proxy)
+    participant P as Proxy (mock proxy)
+    alt the oracle points to external DFSP X, which has no proxy mapping
+        C->>ALS: GET /parties/PERSONAL_ID/{ID}
+        ALS->>O: GET /participants/PERSONAL_ID/{ID}
+        O-->>ALS: partyList: [{fspId: X}]
+        ALS->>O: GET /participants/PERSONAL_ID/{ID} (ownership read)
+        O-->>ALS: partyList: [{fspId: X}]
+        ALS->>O: DELETE /participants/PERSONAL_ID/{ID}
+        ALS->>P: GET /parties/PERSONAL_ID/{ID} (inter-scheme discovery)
+    else C names destination U, which is neither in the scheme nor mapped to a proxy
+        C->>ALS: GET /parties/PERSONAL_ID/{ID} (FSPIOP-Destination: U)
+        ALS->>O: GET /participants/PERSONAL_ID/{ID} (ownership read)
+        O-->>ALS: partyList: [{fspId: B}]
+        Note over ALS: the mapping points to B, not U: no DELETE
+        ALS->>P: GET /parties/PERSONAL_ID/{ID} (inter-scheme discovery)
+    end
+```
+
 ## Auditing Dependencies
 
 We use `audit-ci` along with `npm audit` to check dependencies for node vulnerabilities, and keep track of resolved dependencies with an `audit-ci.jsonc` file.
