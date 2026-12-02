@@ -13,4 +13,10 @@ reject: [
     "@mojaloop/central-services-shared",
     # TODO: 2.10.2 nests @mojaloop/central-services-shared 18.39.4, whose openapi-backend requires @apidevtools/json-schema-ref-parser ^16 (ESM only), so require() fails and unit test suites cannot load. Upgrade once central-services-shared is unblocked above.
     "@mojaloop/ml-schema-transformer-lib",
+    # TODO: the 12.0.0 majors (2026-11-19/26) change who ends the process: the logger lets uncaught exceptions end it, and stream and database-lib leave the exit to the application. Upgrade the three together in a maintenance PR that handles shutdown in the API and handlers entry points, then remove these entries.
+    "@mojaloop/central-services-logger",
+    "@mojaloop/central-services-stream",
+    "@mojaloop/database-lib",
+    # TODO: 9.0.0 (2026-11-30) adds ioredis 6 support and requires Node 20+. The unit tests' Redis mock (test/unit/mocks.js) extends it; upgrade in a maintenance PR once the unit suite passes on it, then remove this entry.
+    "ioredis-mock",
   ]
