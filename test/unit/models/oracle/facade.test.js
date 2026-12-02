@@ -520,6 +520,192 @@ describe('Oracle Facade', () => {
         Config.DELETE_PARTICIPANT_VALIDATION_ENABLED = originalFlag
       }
     })
+
+    it('blocks DELETE when any record the oracle returns belongs to a different FSP', async () => {
+      expect.hasAssertions()
+      const originalFlag = Config.DELETE_PARTICIPANT_VALIDATION_ENABLED
+      Config.DELETE_PARTICIPANT_VALIDATION_ENABLED = true
+      try {
+        request.sendRequest = sandbox.stub().resolves({
+          status: Enums.Http.ReturnCodes.OK.CODE,
+          data: { partyList: [{ fspId: 'fsp1' }, { fspId: 'fsp2', partySubIdOrType: 'S1' }] }
+        })
+        sandbox.stub(oracleEndpointCached, 'getOracleEndpointByType').resolves([{}])
+        const headers = { [Enums.Http.Headers.FSPIOP.SOURCE]: 'fsp1' }
+        const params = { Type: 'MSISDN', ID: '123456' }
+
+        await expect(OracleFacade.oracleRequest(headers, Enums.Http.RestMethods.DELETE, params))
+          .rejects.toMatchObject({
+            apiErrorCode: { code: FSPIOPErrorCodes.DELETE_PARTY_INFO_ERROR.code }
+          })
+        expect(request.sendRequest.callCount).toBe(1)
+      } finally {
+        Config.DELETE_PARTICIPANT_VALIDATION_ENABLED = originalFlag
+      }
+    })
+  })
+
+  describe('oracleRequest ownership check on PUT', () => {
+    const ORACLE_URL = 'http://oracle.local'
+    const { GET, PUT } = Enums.Http.RestMethods
+    const OK = Enums.Http.ReturnCodes.OK.CODE
+    const ADD_PARTY_INFO_ERROR = { apiErrorCode: { code: FSPIOPErrorCodes.ADD_PARTY_INFO_ERROR.code } }
+    const params = Object.freeze({ Type: 'MSISDN', ID: '123456' })
+    const partyUrl = `${ORACLE_URL}/participants/MSISDN/123456`
+
+    const putHeaders = (source = 'fsp1', addHeaders = {}) => ({
+      [Enums.Http.Headers.FSPIOP.SOURCE]: source,
+      'content-type': 'application/vnd.interoperability.participants+json;version=1.1',
+      date: new Date().toUTCString(),
+      ...addHeaders
+    })
+
+    // Answers the ownership GET with `getData`, and the PUT with an empty 200, as the MSISDN oracle does
+    const stubOracle = (getData, getStatus = OK) => {
+      request.sendRequest = sandbox.stub().callsFake(async ({ method }) => (method === GET
+        ? { status: getStatus, data: getData }
+        : { status: OK, data: '' }))
+    }
+    const sentCalls = () => request.sendRequest.getCalls().map(call => call.args[0])
+
+    beforeEach(() => {
+      sandbox.stub(oracleEndpointCached, 'getOracleEndpointByType').resolves([{ value: ORACLE_URL }])
+      sandbox.stub(oracleEndpointCached, 'getOracleEndpointByTypeAndCurrency').resolves([{ value: 'http://currency-oracle.local' }])
+    })
+
+    it('rejects a PUT on a mapping that another FSP owns, without sending the PUT', async () => {
+      stubOracle({ partyList: [{ fspId: 'fsp2' }] })
+
+      const err = await OracleFacade.oracleRequest(putHeaders('fsp1'), PUT, { ...params }, undefined, { fspId: 'fsp1' })
+        .catch(e => e)
+
+      expect(err).toMatchObject(ADD_PARTY_INFO_ERROR)
+      expect(err.message).not.toContain('fsp2') // never reveal the current owner
+      expect(sentCalls().map(call => call.method)).toEqual([GET])
+    })
+
+    it('sends the PUT when the requesting FSP owns the mapping', async () => {
+      stubOracle({ partyList: [{ fspId: 'fsp1' }] })
+
+      await OracleFacade.oracleRequest(putHeaders('fsp1'), PUT, { ...params }, undefined, { fspId: 'fsp1' })
+
+      expect(sentCalls().map(({ method, url }) => [method, url])).toEqual([
+        [GET, partyUrl],
+        [PUT, partyUrl]
+      ])
+    })
+
+    it.each([
+      ['an empty partyList', { partyList: [] }],
+      ['a bare empty list', []],
+      ['a body without partyList', { data: { partyList: [] } }],
+      ['an empty body', '']
+    ])('rejects a PUT when the oracle has no mapping for the party (%s)', async (_, getData) => {
+      stubOracle(getData)
+
+      await expect(OracleFacade.oracleRequest(putHeaders('fsp1'), PUT, { ...params }, undefined, { fspId: 'fsp1' }))
+        .rejects.toMatchObject(ADD_PARTY_INFO_ERROR)
+      expect(sentCalls().map(call => call.method)).toEqual([GET])
+    })
+
+    it('rejects a PUT when the ownership GET does not answer 200', async () => {
+      stubOracle({ partyList: [{ fspId: 'fsp1' }] }, 204)
+
+      await expect(OracleFacade.oracleRequest(putHeaders('fsp1'), PUT, { ...params }, undefined, { fspId: 'fsp1' }))
+        .rejects.toMatchObject({ apiErrorCode: { code: FSPIOPErrorCodes.PARTY_NOT_FOUND.code } })
+      expect(sentCalls().map(call => call.method)).toEqual([GET])
+    })
+
+    it('does not send the PUT when the ownership GET fails', async () => {
+      request.sendRequest = sandbox.stub().rejects(createFSPIOPError(FSPIOPErrorCodes.DESTINATION_COMMUNICATION_ERROR))
+
+      await expect(OracleFacade.oracleRequest(putHeaders('fsp1'), PUT, { ...params }, undefined, { fspId: 'fsp1' }))
+        .rejects.toMatchObject({ apiErrorCode: { code: FSPIOPErrorCodes.DESTINATION_COMMUNICATION_ERROR.code } })
+      expect(sentCalls().map(call => call.method)).toEqual([GET])
+    })
+
+    it('scopes the ownership GET of a SubId PUT to that SubId', async () => {
+      stubOracle({ partyList: [{ fspId: 'fsp1', partySubIdOrType: 'S1' }] })
+
+      await OracleFacade.oracleRequest(putHeaders('fsp1'), PUT, { ...params, SubId: 'S1' }, undefined, { fspId: 'fsp1' })
+
+      const [get, put] = sentCalls()
+      expect(get.url).toBe(`${partyUrl}?partySubIdOrType=S1`)
+      expect(put.url).toBe(partyUrl)
+      expect(put.payload.partySubIdOrType).toBe('S1')
+    })
+
+    it.each([
+      ['only the base record', 'S1', [{ fspId: 'fsp1' }]],
+      ['a record for another SubId', 'S1', [{ fspId: 'fsp1', partySubIdOrType: 'S2' }]],
+      ['a record for a SubId that only matches after URL escaping', 'S1&a=b', [{ fspId: 'fsp1', partySubIdOrType: 'S1' }]]
+    ])('rejects a SubId PUT when the oracle returns %s', async (_, SubId, partyList) => {
+      stubOracle({ partyList })
+
+      await expect(OracleFacade.oracleRequest(putHeaders('fsp1'), PUT, { ...params, SubId }, undefined, { fspId: 'fsp1' }))
+        .rejects.toMatchObject(ADD_PARTY_INFO_ERROR)
+      expect(sentCalls().map(call => call.method)).toEqual([GET])
+    })
+
+    it.each([
+      ['another FSP owns a SubId record of the same party', [{ fspId: 'fsp1' }, { fspId: 'fsp2', partySubIdOrType: 'S9' }]],
+      ['the party only has SubId records', [{ fspId: 'fsp1', partySubIdOrType: 'S1' }]]
+    ])('rejects a PUT without SubId when %s', async (_, partyList) => {
+      stubOracle({ partyList })
+
+      await expect(OracleFacade.oracleRequest(putHeaders('fsp1'), PUT, { ...params }, undefined, { fspId: 'fsp1' }))
+        .rejects.toMatchObject(ADD_PARTY_INFO_ERROR)
+      expect(sentCalls().map(call => call.method)).toEqual([GET])
+    })
+
+    it('scopes the ownership GET to a partySubIdOrType sent in the body of a PUT without SubId', async () => {
+      stubOracle({ partyList: [{ fspId: 'fsp2', partySubIdOrType: 'S2' }] })
+
+      await expect(OracleFacade.oracleRequest(putHeaders('fsp1'), PUT, { ...params }, undefined, { fspId: 'fsp1', partySubIdOrType: 'S2' }))
+        .rejects.toMatchObject(ADD_PARTY_INFO_ERROR)
+      expect(sentCalls()[0].url).toBe(`${partyUrl}?partySubIdOrType=S2`)
+    })
+
+    it('reads the owner from the same oracle as the PUT when the payload has a currency', async () => {
+      stubOracle({ partyList: [{ fspId: 'fsp1' }] })
+
+      await OracleFacade.oracleRequest(putHeaders('fsp1'), PUT, { ...params }, undefined, { fspId: 'fsp1', currency: 'USD' })
+
+      expect(sentCalls().map(call => call.url)).toEqual([partyUrl, partyUrl])
+      expect(oracleEndpointCached.getOracleEndpointByTypeAndCurrency.called).toBe(false)
+    })
+
+    it('checks ownership on PUT even when DELETE_PARTICIPANT_VALIDATION_ENABLED is false', async () => {
+      const originalFlag = Config.DELETE_PARTICIPANT_VALIDATION_ENABLED
+      Config.DELETE_PARTICIPANT_VALIDATION_ENABLED = false
+      try {
+        stubOracle({ partyList: [{ fspId: 'fsp2' }] })
+
+        await expect(OracleFacade.oracleRequest(putHeaders('fsp1'), PUT, { ...params }, undefined, { fspId: 'fsp1' }))
+          .rejects.toMatchObject(ADD_PARTY_INFO_ERROR)
+      } finally {
+        Config.DELETE_PARTICIPANT_VALIDATION_ENABLED = originalFlag
+      }
+    })
+
+    it('adds an Accept header to the ownership GET when the PUT has none', async () => {
+      stubOracle({ partyList: [{ fspId: 'fsp1' }] })
+
+      await OracleFacade.oracleRequest(putHeaders('fsp1'), PUT, { ...params }, undefined, { fspId: 'fsp1' })
+
+      const [get, put] = sentCalls()
+      expect(get.headers.accept).toBe(`application/vnd.interoperability.participants+json;version=${Config.PROTOCOL_VERSIONS.ACCEPT.DEFAULT}`)
+      expect(put.headers.accept).toBeUndefined()
+    })
+
+    it('keeps the Accept header of the request on the ownership GET', async () => {
+      stubOracle({ partyList: [{ fspId: 'fsp1' }] })
+      const accept = 'application/vnd.interoperability.participants+json;version=1'
+
+      await OracleFacade.oracleRequest(putHeaders('fsp1', { accept }), PUT, { ...params }, undefined, { fspId: 'fsp1' })
+
+      expect(sentCalls()[0].headers.accept).toBe(accept)
+    })
   })
 
   describe('oracleBatchRequest', () => {
