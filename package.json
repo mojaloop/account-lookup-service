@@ -92,7 +92,7 @@
     "@hapi/catbox": "12.1.1",
     "@hapi/catbox-memory": "6.0.2",
     "@hapi/good": "9.0.1",
-    "@hapi/hapi": "21.4.13",
+    "@hapi/hapi": "21.4.14",
     "@hapi/inert": "7.1.3",
     "@hapi/vision": "7.0.3",
     "@mojaloop/central-services-error-handling": "13.2.1",
@@ -103,7 +103,7 @@
     "@mojaloop/central-services-stream": "11.12.0",
     "@mojaloop/database-lib": "^11.3.11",
     "@mojaloop/event-sdk": "14.8.4",
-    "@mojaloop/inter-scheme-proxy-cache-lib": "2.10.0",
+    "@mojaloop/inter-scheme-proxy-cache-lib": "2.11.0",
     "@mojaloop/ml-schema-transformer-lib": "2.10.1",
     "@mojaloop/sdk-standard-components": "19.19.3",
     "@now-ims/hapi-now-auth": "2.1.0",
@@ -111,13 +111,13 @@
     "ajv-keywords": "5.1.0",
     "blipp": "4.0.2",
     "commander": "14.0.3",
-    "cron": "4.4.0",
+    "cron": "4.4.2",
     "hapi-auth-bearer-token": "8.0.0",
     "joi": "18.3.2",
     "knex": "^3.3.0",
     "mustache": "4.2.0",
     "mysql": "2.18.1",
-    "mysql2": "^3.24.6",
+    "mysql2": "^3.26.0",
     "npm-run-all": "4.1.5",
     "parse-strings-in-object": "2.0.0",
     "rc": "1.2.8"
@@ -129,7 +129,7 @@
     "@grpc/grpc-js": "1.14.5",
     "form-data": "4.0.6",
     "on-headers": "1.1.0",
-    "postcss": "8.5.23",
+    "postcss": "8.5.34",
     "ioredis": "5.6.1",
     "@mojaloop/central-services-health": {
       "@mojaloop/central-services-logger": ">=11.4.0"
@@ -161,7 +161,7 @@
     "oas-linter": {
       "yaml": "2.8.3"
     },
-    "cross-spawn": "7.0.6",
+    "cross-spawn": "7.1.0",
     "yargs": {
       "yargs-parser": "21.1.1"
     },
@@ -174,7 +174,7 @@
     "lodash": "4.18.1",
     "lodash-es": "^4.17.23",
     "diff": "^5.2.2",
-    "fast-xml-parser": "5.12.0",
+    "fast-xml-parser": "5.12.1",
     "uuid": "14.0.0",
     "immutable": "5.1.8",
     "flatted": "3.4.2",
