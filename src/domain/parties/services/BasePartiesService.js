@@ -36,10 +36,10 @@ const { Headers, RestMethods, HeaderResources } = Enum.Http
 const { FSPIOPErrorCodes } = ErrorHandler.Enums
 
 // errors of the oracle facade's ownership check that mean "nothing to clean up"
-const SKIPPED_ORACLE_CLEANUP_ERROR_CODES = [
+const SKIPPED_ORACLE_CLEANUP_ERROR_CODES = new Set([
   FSPIOPErrorCodes.DELETE_PARTY_INFO_ERROR.code, // the mapping is gone, or points to another FSP
   FSPIOPErrorCodes.PARTY_NOT_FOUND.code // the oracle did not answer the ownership read with 200
-]
+])
 
 /**
  * @typedef {Object} PartiesDeps
@@ -211,7 +211,7 @@ class BasePartiesService {
       this.log.verbose('sendDeleteOracleRequest is done', { params, staleFspId })
       return result
     } catch (err) {
-      if (!SKIPPED_ORACLE_CLEANUP_ERROR_CODES.includes(err?.apiErrorCode?.code)) throw err
+      if (!SKIPPED_ORACLE_CLEANUP_ERROR_CODES.has(err?.apiErrorCode?.code)) throw err
       this.log.warn('oracle mapping is not deleted: it is gone, or it does not point to the stale FSP', { params, staleFspId })
       return null
     }
