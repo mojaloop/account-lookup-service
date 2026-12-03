@@ -12,14 +12,14 @@ app.use(bodyParser.json({ type: ['application/json', 'application/*+json'] }));
 app.use(bodyParser.urlencoded({ extended: true }));
 
 const history: Record<string, unknown>[] = [];
-const TEST_ONLY_ROUTES: string[] = [ROUTES.history, ROUTES.oracleRecords];
+const TEST_ONLY_ROUTES = new Set<string>([ROUTES.history, ROUTES.oracleRecords]);
 
 app.all('*', (req: Request, res: Response, next: NextFunction) => {
   const { path, method, headers, body, params, query } = req;
   const reqDetails = { path, method, headers, body, params, query }
   console.log(`[==>] [${new Date().toISOString()}] incoming request...`, reqDetails);
 
-  if (!TEST_ONLY_ROUTES.includes(path)) {
+  if (!TEST_ONLY_ROUTES.has(path)) {
     history.push(reqDetails);
   }
   next();
