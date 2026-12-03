@@ -3,106 +3,6 @@ scan-type: source
 exclude:
   - ./docker/**
 ignore:
-  - vulnerability: GHSA-2m5v-pch6-74hx
-    include-aliases: true
-    reason: >-
-      Base image npm package: undici 6.28.0 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image as of
-      2026-11-02 (high severity)
-  - vulnerability: GHSA-6j4f-fj2g-mc7p
-    include-aliases: true
-    reason: >-
-      Base image npm package: brace-expansion 5.0.9 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image
-      as of 2026-11-02 (high severity)
-  - vulnerability: GHSA-qhr7-859c-m2p7
-    include-aliases: true
-    reason: >-
-      Base image npm package: brace-expansion 5.0.9 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image
-      as of 2026-11-02 (high severity)
-  - vulnerability: GHSA-qrxm-fqhp-jwvm
-    include-aliases: true
-    reason: >-
-      Base image npm package: undici 6.28.0 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image as of
-      2026-11-02 (high severity)
-  - vulnerability: GHSA-rfgv-xxqx-mfg5
-    include-aliases: true
-    reason: >-
-      Base image npm package: undici 6.28.0 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image as of
-      2026-11-02 (high severity)
-  - vulnerability: GHSA-xjj6-f33q-929c
-    include-aliases: true
-    reason: >-
-      Base image npm package: undici 6.28.0 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image as of
-      2026-11-02 (high severity)
-  - vulnerability: CVE-2025-60876
-    include-aliases: true
-    reason: >-
-      Alpine base image package (apk): busybox 1.37.0-r31 / busybox-binsh 1.37.0-r31 / ssl_client 1.37.0-r31 - base image
-      node:24.22.2-alpine3.24, no fix in image as of 2026-11-02 (medium severity)
-  - vulnerability: GHSA-2vr4-cq9g-pvrc
-    include-aliases: true
-    reason: >-
-      Base image npm package: ip-address 10.5.0 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image as
-      of 2026-11-02 (medium severity)
-  - vulnerability: GHSA-3g3m-2fjr-6pw4
-    include-aliases: true
-    reason: >-
-      Base image npm package: glob 13.0.6 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image as of
-      2026-11-02 (medium severity)
-  - vulnerability: GHSA-3wwx-pv8p-q78v
-    include-aliases: true
-    reason: >-
-      Base image npm package: undici 6.28.0 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image as of
-      2026-11-02 (medium severity)
-  - vulnerability: GHSA-4qv8-2p9j-2685
-    include-aliases: true
-    reason: >-
-      Base image npm package: undici 6.28.0 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image as of
-      2026-11-02 (medium severity)
-  - vulnerability: GHSA-9fm3-97px-rjf6
-    include-aliases: true
-    reason: >-
-      Base image npm package: undici 6.28.0 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image as of
-      2026-11-02 (medium severity)
-  - vulnerability: GHSA-h3mg-xc3c-68pw
-    include-aliases: true
-    reason: >-
-      Base image npm package: ip-address 10.5.0 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image as
-      of 2026-11-02 (medium severity)
-  - vulnerability: GHSA-j6r3-76f7-8jcv
-    include-aliases: true
-    reason: >-
-      Base image npm package: ip-address 10.5.0 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image as
-      of 2026-11-02 (medium severity)
-  - vulnerability: GHSA-q2hr-2g5m-vwhr
-    include-aliases: true
-    reason: >-
-      Base image npm package: brace-expansion 5.0.9 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image
-      as of 2026-11-02 (medium severity)
-  - vulnerability: GHSA-rj75-hqrm-r3gf
-    include-aliases: true
-    reason: >-
-      Base image npm package: postcss-selector-parser 7.1.4 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix
-      in image as of 2026-11-02 (medium severity)
-  - vulnerability: GHSA-rpw4-54j3-4h4q
-    include-aliases: true
-    reason: >-
-      Base image npm package: ip-address 10.5.0 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image as
-      of 2026-11-02 (medium severity)
-  - vulnerability: GHSA-rxp7-6hxx-x8q5
-    include-aliases: true
-    reason: >-
-      Base image npm package: ip-address 10.5.0 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image as
-      of 2026-11-02 (medium severity)
-  - vulnerability: GHSA-r53p-7pc4-xj5r
-    include-aliases: true
-    reason: >-
-      Base image npm package: undici 6.28.0 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image as of
-      2026-11-02 (low severity)
-  - vulnerability: GHSA-g3hv-75wg-m249
-    include-aliases: true
-    reason: >-
-      Base image npm package: minimatch 10.2.5 (bundled in npm) - base image node:24.22.2-alpine3.24, no fix in image as
-      of 2026-11-19 (moderate severity). The application tree no longer matches it, so it is not in audit-ci.jsonc.
   - vulnerability: GHSA-g8qq-57p8-ggw5
     include-aliases: true
     reason: >-
@@ -114,27 +14,28 @@ ignore:
   - vulnerability: GHSA-jxwj-j7wr-gfrw
     include-aliases: true
     reason: >-
-      sanitize-html 2.17.5: mutation XSS / allowedTags bypass via </textarea/> solidus close (moderate). Held at 2.17.5 at
-      the root and under shins because 2.17.6+ pulls ESM-only htmlparser2 12, which jest 29 (pinned in .ncurc.yaml) cannot
-      load. Reachable at runtime: src/plugins.js registers the central-services-shared APIDocumentation plugin at startup
-      when API_DOC_ENDPOINTS_ENABLED is on (the default), but its only input is the service's own OpenAPI document.
-      Mirrors audit-ci.jsonc (expiry 2027-01-31); move to 2.18 once jest 30 is unblocked.
+      sanitize-html 2.17.5: mutation XSS / allowedTags bypass via </textarea/> solidus close (moderate). Held at 2.17.5
+      at the root and under shins because 2.17.6+ pulls ESM-only htmlparser2 12, which jest 29 (pinned in .ncurc.yaml)
+      cannot load. Reachable at runtime: src/plugins.js registers the central-services-shared APIDocumentation plugin at
+      startup when API_DOC_ENDPOINTS_ENABLED is on (the default), but its only input is the service's own OpenAPI
+      document. Mirrors audit-ci.jsonc (expiry 2027-01-31); move to 2.18 once jest 30 is unblocked.
   - vulnerability: GHSA-x3q4-9hxx-gx8m
     include-aliases: true
     reason: >-
       sanitize-html 2.17.5: nonTextTags discard region ends early on an implied close (moderate). Held at 2.17.5 at the
       root and under shins because 2.17.6+ pulls ESM-only htmlparser2 12, which jest 29 (pinned in .ncurc.yaml) cannot
-      load. Reachable at runtime: src/plugins.js registers the central-services-shared APIDocumentation plugin at startup
-      when API_DOC_ENDPOINTS_ENABLED is on (the default), but its only input is the service's own OpenAPI document.
-      Mirrors audit-ci.jsonc (expiry 2027-01-31); move to 2.18 once jest 30 is unblocked.
+      load. Reachable at runtime: src/plugins.js registers the central-services-shared APIDocumentation plugin at
+      startup when API_DOC_ENDPOINTS_ENABLED is on (the default), but its only input is the service's own OpenAPI
+      document. Mirrors audit-ci.jsonc (expiry 2027-01-31); move to 2.18 once jest 30 is unblocked.
   - vulnerability: GHSA-cv27-6wvh-8x7j
     include-aliases: true
     reason: >-
-      sanitize-html 2.17.5: meta http-equiv=refresh content still ships javascript:/data: URLs (moderate). Held at 2.17.5
-      at the root and under shins because 2.17.6+ pulls ESM-only htmlparser2 12, which jest 29 (pinned in .ncurc.yaml)
-      cannot load. Reachable at runtime: src/plugins.js registers the central-services-shared APIDocumentation plugin at
-      startup when API_DOC_ENDPOINTS_ENABLED is on (the default), but its only input is the service's own OpenAPI
-      document. Mirrors audit-ci.jsonc (expiry 2027-01-31); move to 2.18 once jest 30 is unblocked.
+      sanitize-html 2.17.5: meta http-equiv=refresh content still ships javascript:/data: URLs (moderate). Held at
+      2.17.5 at the root and under shins because 2.17.6+ pulls ESM-only htmlparser2 12, which jest 29 (pinned in
+      .ncurc.yaml) cannot load. Reachable at runtime: src/plugins.js registers the central-services-shared
+      APIDocumentation plugin at startup when API_DOC_ENDPOINTS_ENABLED is on (the default), but its only input is the
+      service's own OpenAPI document. Mirrors audit-ci.jsonc (expiry 2027-01-31); move to 2.18 once jest 30 is
+      unblocked.
 output:
   - table
   - json
