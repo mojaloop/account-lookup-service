@@ -66,10 +66,14 @@ const sendHttpRequest = ({ method, ...restArgs }) => request.sendRequest({
  * @param {object} query - the query parameter on the uri of the http request
  * @param {object} payload - payload of the request being sent out
  * @param {object} assertPendingAcquire - flag to check DB pool pending acquire limit
+ * @param {object} [options]
+ * @param {string} [options.expectedOwner] - for a DELETE the ALS sends on its own behalf: the FSP that must own the
+ *  mapping. The ownership check then runs whatever DELETE_PARTICIPANT_VALIDATION_ENABLED says, against this FSP
+ *  instead of FSPIOP-Source.
  *
  * @returns {object} - response from the oracle
  */
-const oracleRequest = async (headers, method, params = {}, query = {}, payload = undefined, assertPendingAcquire) => {
+const oracleRequest = async (headers, method, params = {}, query = {}, payload = undefined, assertPendingAcquire, { expectedOwner } = {}) => {
   const operation = oracleRequest.name
   const log = logger.child({ component: operation, params })
   let step = 'start'
@@ -99,9 +103,9 @@ const oracleRequest = async (headers, method, params = {}, query = {}, payload =
       await validatePartyUpdate({ source, destination, headers, params, payload, assertPendingAcquire })
     }
 
-    if (method.toUpperCase() === RestMethods.DELETE && Config.DELETE_PARTICIPANT_VALIDATION_ENABLED) {
+    if (method.toUpperCase() === RestMethods.DELETE && (expectedOwner || Config.DELETE_PARTICIPANT_VALIDATION_ENABLED)) {
       step = 'validatePartyDeletion'
-      await validatePartyDeletion({ url, source, destination, headers, params })
+      await validatePartyDeletion({ url, source, destination, headers, params, expectedOwner })
     }
 
     step = 'sendHttpRequest'
@@ -232,7 +236,7 @@ const withAcceptHeader = (headers) => headers[Headers.GENERAL.ACCEPT.value]
  * layer; documented here as a known issue.
  */
 const validatePartyOwnership = async ({
-  url, source, destination, headers, params, fspiopErrorCode, isInScope = () => true, log
+  url, source, destination, headers, params, fspiopErrorCode, isInScope = () => true, log, expectedOwner = source
 }) => {
   const getParticipantResponse = await sendHttpRequest({
     url,
@@ -257,8 +261,8 @@ const validatePartyOwnership = async ({
     throw ErrorHandler.Factory.createFSPIOPError(fspiopErrorCode, errMessage)
   }
 
-  if (parties.some(party => party.fspId !== source)) {
-    const errMessage = `The party ${params.Type}:${params.ID} does not belong to the requesting FSP`
+  if (parties.some(party => party.fspId !== expectedOwner)) {
+    const errMessage = `The party ${params.Type}:${params.ID} does not belong to ${expectedOwner === source ? 'the requesting FSP' : expectedOwner}`
     log.warn(errMessage)
     throw ErrorHandler.Factory.createFSPIOPError(fspiopErrorCode, errMessage)
   }
@@ -266,14 +270,16 @@ const validatePartyOwnership = async ({
 }
 
 /**
- * Verifies that the party being deleted belongs to the requesting FSP.
+ * Verifies that the party being deleted belongs to the requesting FSP, or to `expectedOwner` when the ALS deletes
+ * a mapping on its own behalf.
  */
-const validatePartyDeletion = async ({ url, source, destination, headers, params }) => validatePartyOwnership({
+const validatePartyDeletion = async ({ url, source, destination, headers, params, expectedOwner }) => validatePartyOwnership({
   url,
   source,
   destination,
   headers,
   params,
+  expectedOwner: expectedOwner || source,
   fspiopErrorCode: ErrorHandler.Enums.FSPIOPErrorCodes.DELETE_PARTY_INFO_ERROR,
   log: logger.child({ component: 'validatePartyDeletion', params })
 })
