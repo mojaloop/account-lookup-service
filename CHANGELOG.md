@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [17.16.10](https://github.com/mojaloop/account-lookup-service/compare/v17.16.8...v17.16.10) (2026-12-03)
+
+
+### Bug Fixes
+
+* **participants:** enable delete ownership validation by default ([#634](https://github.com/mojaloop/account-lookup-service/issues/634)) ([503f06e](https://github.com/mojaloop/account-lookup-service/commit/503f06ee95d2fe5b8756211cae0ac7261cbb568e))
+* **participants:** reject registration when body fspId does not match fspiop-source header ([#650](https://github.com/mojaloop/account-lookup-service/issues/650)) ([c75f285](https://github.com/mojaloop/account-lookup-service/commit/c75f285b29afc6d868039cc793c96d78bf143aa7))
+* **security:** patch advisories, move runtime to Node 24.22.2, build orb 2.2.2 ([#661](https://github.com/mojaloop/account-lookup-service/issues/661)) ([4336e9f](https://github.com/mojaloop/account-lookup-service/commit/4336e9fbff093a4f82770843a25985327562772a))
+
+
+### Chore
+
+* merge the published v17.16.9 release commit so main can release again ([#671](https://github.com/mojaloop/account-lookup-service/issues/671)) ([e0d7cf0](https://github.com/mojaloop/account-lookup-service/commit/e0d7cf019fe7a964124e3027c13561e9c8d9566a))
+* **sbom:** update sbom [skip ci] ([d2a4e76](https://github.com/mojaloop/account-lookup-service/commit/d2a4e7690fa9a21b805504b366f6e40c30db39e0))
+
+### [17.16.9](https://github.com/mojaloop/account-lookup-service/compare/v17.16.8...v17.16.9) (2026-10-20)
+
+
+### Bug Fixes
+
+* **participants:** reject registration when body fspId does not match fspiop-source header ([#650](https://github.com/mojaloop/account-lookup-service/issues/650)) ([c75f285](https://github.com/mojaloop/account-lookup-service/commit/c75f285b29afc6d868039cc793c96d78bf143aa7))
+
+
+### Chore
+
+* **sbom:** update sbom [skip ci] ([d2a4e76](https://github.com/mojaloop/account-lookup-service/commit/d2a4e7690fa9a21b805504b366f6e40c30db39e0))
+
 ### [17.16.8](https://github.com/mojaloop/account-lookup-service/compare/v17.16.7...v17.16.8) (2026-10-13)
 
 
