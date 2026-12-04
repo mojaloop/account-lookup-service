@@ -64,6 +64,14 @@ const endpoints = [
     value: `${proxyUrl}/participants/{{partyIdType}}/{{partyIdentifier}}/error`
   },
   {
+    type: FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_SUB_ID_PUT,
+    value: `${proxyUrl}/participants/{{partyIdType}}/{{partyIdentifier}}/{{partySubIdOrType}}`
+  },
+  {
+    type: FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_SUB_ID_PUT_ERROR,
+    value: `${proxyUrl}/participants/{{partyIdType}}/{{partyIdentifier}}/{{partySubIdOrType}}/error`
+  },
+  {
     type: FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTIES_GET,
     value: `${proxyUrl}/parties/{{partyIdType}}/{{partyIdentifier}}`
   },
@@ -125,8 +133,15 @@ const createOracle = async ({
   return oracle
 }
 
+const getOracles = async ({ oracleIdType } = {}) => {
+  const headers = fixtures.participantsCallHeadersDto()
+  const { data } = await axios.get(`${alsAdminUrl}/oracles`, { headers, params: { type: oracleIdType } })
+  return data
+}
+
 module.exports = {
   createHubAccounts,
   createTestParticipant,
-  createOracle
+  createOracle,
+  getOracles
 }

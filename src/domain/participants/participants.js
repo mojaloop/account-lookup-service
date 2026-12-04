@@ -65,6 +65,22 @@ const getCallbackEndpointTypes = (partySubIdOrType) => {
 // validatePathParameters imported from ../../lib/validators
 
 /**
+ * @function assertFspIdMatchesSource
+ * @description An FSP may only register or update a mapping for itself: the body fspId must match the fspiop-source header
+ * @param {object} headers - incoming http request headers
+ * @param {object} payload - payload of the request
+ * @throws {FSPIOPError} VALIDATION_ERROR when they differ, or when the body has no fspId
+ */
+const assertFspIdMatchesSource = (headers, payload) => {
+  if (payload?.fspId !== headers[Enums.Http.Headers.FSPIOP.SOURCE]) {
+    throw ErrorHandler.Factory.createFSPIOPError(
+      FSPIOPErrorCodes.VALIDATION_ERROR,
+      ERROR_MESSAGES.fspIdMismatchWithSource
+    )
+  }
+}
+
+/**
  * @function getParticipantsByTypeAndID
  *
  * @description sends request to applicable oracle based on type and sends results back to requester
@@ -204,6 +220,9 @@ const putParticipantsByTypeAndID = async (headers, params, method, payload) => {
 
     // Validate path parameters
     validatePathParameters(params)
+
+    // The oracle facade also checks that the requesting FSP owns the mapping it updates
+    assertFspIdMatchesSource(headers, payload)
 
     const { callbackEndpointType, errorCallbackEndpointType } = getCallbackEndpointTypes(partySubIdOrType)
     if (VALID_PARTY_ACCOUNT_TYPES.has(type)) {
@@ -378,14 +397,7 @@ const postParticipants = async (headers, method, params, payload, span) => {
     // Validate path parameters
     validatePathParameters(params)
 
-    // An FSP may only register a mapping for itself: the body fspId must match the fspiop-source header
-    const source = headers[Enums.Http.Headers.FSPIOP.SOURCE]
-    if (payload.fspId !== source) {
-      throw ErrorHandler.Factory.createFSPIOPError(
-        FSPIOPErrorCodes.VALIDATION_ERROR,
-        ERROR_MESSAGES.fspIdMismatchWithSource
-      )
-    }
+    assertFspIdMatchesSource(headers, payload)
 
     const { callbackEndpointType, errorCallbackEndpointType } = getCallbackEndpointTypes(partySubIdOrType)
 

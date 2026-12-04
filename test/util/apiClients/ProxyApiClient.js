@@ -65,6 +65,31 @@ class ProxyApiClient extends BasicApiClient {
 
     return history
   }
+
+  async waitForHistoryEntry (isExpected, retryMaxCount = 20, retryIntervalSec = 1) {
+    let history = await this.getHistory()
+    for (let retryCount = 0; !history.some(isExpected) && retryCount < retryMaxCount; retryCount++) {
+      await sleep(retryIntervalSec * 1000)
+      history = await this.getHistory()
+    }
+    this.log.info('waitForHistoryEntry is done: ', { history })
+
+    return history
+  }
+
+  // the mock proxy's stateful oracle (docker/mock-proxy/src/server.ts)
+  async getOracleRecords () {
+    const { data } = await this.sendRequest({ url: '/oracle-records' })
+    return data.oracleRecords
+  }
+
+  async deleteOracleRecords () {
+    const { data } = await this.sendRequest({
+      url: '/oracle-records',
+      method: 'DELETE'
+    })
+    return data.oracleRecords
+  }
 }
 
 module.exports = ProxyApiClient
