@@ -38,13 +38,28 @@ ignore:
       unblocked.
   - vulnerability: GHSA-4x64-245j-54h4
     include-aliases: true
-    reason: 'Unfixable npm transitive vulnerability: css-what (moderate severity) as of 2026-12-10'
+    reason: >-
+      css-what 6.2.2: raw CSS structural delimiters accepted and re-emitted in selectors (moderate). It comes through
+      central-services-shared > shins > cheerio 1.2.0, whose latest cheerio-select (2.1.0) still asks for css-what ^6;
+      the only fix, 8.1.0, is ESM-only and pairs with css-select 7. Reachable at runtime only through the
+      APIDocumentation plugin, where shins runs one fixed selector over the service's own OpenAPI docs, so no request
+      data reaches it. Mirrors audit-ci.jsonc (expiry 2027-01-31).
   - vulnerability: GHSA-2xp8-p559-r942
     include-aliases: true
-    reason: 'Unfixable npm transitive vulnerability: css-what (moderate severity) as of 2026-12-10'
+    reason: >-
+      css-what 6.2.2: deeply nested selectors overflow the parser call stack (moderate). It comes through
+      central-services-shared > shins > cheerio 1.2.0, whose latest cheerio-select (2.1.0) still asks for css-what ^6;
+      the only fix, 8.1.0, is ESM-only and pairs with css-select 7. Reachable at runtime only through the
+      APIDocumentation plugin, where shins runs one fixed selector over the service's own OpenAPI docs, so no request
+      data reaches it. Mirrors audit-ci.jsonc (expiry 2027-01-31).
   - vulnerability: GHSA-9j36-46c5-8qff
     include-aliases: true
-    reason: 'Unfixable npm transitive vulnerability: css-what (moderate severity) as of 2026-12-10'
+    reason: >-
+      css-what 6.2.2: serializing deeply nested selector ASTs exhausts the call stack (moderate). It comes through
+      central-services-shared > shins > cheerio 1.2.0, whose latest cheerio-select (2.1.0) still asks for css-what ^6;
+      the only fix, 8.1.0, is ESM-only and pairs with css-select 7. Reachable at runtime only through the
+      APIDocumentation plugin, where shins runs one fixed selector over the service's own OpenAPI docs, so no request
+      data reaches it. Mirrors audit-ci.jsonc (expiry 2027-01-31).
 output:
   - table
   - json
