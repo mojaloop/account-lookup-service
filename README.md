@@ -199,12 +199,15 @@ through `PUT /participants/{Type}/{ID}` and its `{SubId}` variant:
   `GET /parties` from a third participant is still forwarded to the owner;
 - an update whose body `fspId` differs from `FSPIOP-Source` gets a `3100` error callback, and the oracle is not called;
 - the owner can update its own mapping: the oracle receives the ownership read, then the `PUT`;
-- the same holds for a mapping registered with a `SubId`.
+- the same holds for a mapping registered with a `SubId`;
+- `DELETE /participants/{Type}/{ID}/{SubId}` removes that `SubId`'s mapping only, through the oracle's `/{SubId}`
+  route, and leaves the mapping without `SubId` in place.
 
 The suite uses the `ACCOUNT_ID` party id type and registers its own oracle and three participants. The oracle and the
 participants' callback endpoints all point at the mock proxy (`docker/mock-proxy`). It records every request it
-receives (`GET /history`) and serves a stateful oracle that mirrors `als-msisdn-oracle-svc`: `GET /oracle-records`
-lists its records and `DELETE /oracle-records` clears them.
+receives (`GET /history`) and serves a stateful oracle that mirrors `als-msisdn-oracle-svc`, including
+mojaloop/als-msisdn-oracle-svc#55: a `PUT` or `DELETE` without a `SubId` acts on the record without `SubId` only.
+`GET /oracle-records` lists its records and `DELETE /oracle-records` clears them.
 
 With the stack up and onboarded (`npm run dc:up`, `npm run wait-4-docker`, then `npm run migrate && npm run onboarding`
 once), the suite runs on its own with:

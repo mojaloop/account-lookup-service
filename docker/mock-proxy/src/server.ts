@@ -63,13 +63,14 @@ app.put('/parties/:type/:id/error', (req: Request, res: Response) => {
     .json({ success: true });
 });
 
-// Stateful oracle, mirroring als-msisdn-oracle-svc v0.0.29 (src/model/MSISDN/PartyMapItem.ts):
+// Stateful oracle, mirroring als-msisdn-oracle-svc (src/model/MSISDN/PartyMapItem.ts) with
+// mojaloop/als-msisdn-oracle-svc#55, which scopes a PUT or DELETE without a subId to the record without subId:
 // - one record per (type, id, subId), where '' means "no subId";
 // - GET returns at most one record, the one without subId first; an unknown id gives 200 { partyList: [] };
 // - POST inserts a record, or answers 409 if it exists;
-// - PUT changes fspId of the matching records (every record of the id when the body has no
-//   partySubIdOrType), or answers 404; on success it answers 200 with an empty body;
-// - DELETE removes every record of the id, or answers 404.
+// - PUT changes fspId of the record of the body's partySubIdOrType, or of the record without subId,
+//   or answers 404; on success it answers 200 with an empty body;
+// - DELETE removes the record without subId, DELETE .../:subId the record of that subId, or answers 404.
 type OracleRecord = { type: string; id: string; subId: string; fspId: string };
 const oracleRecords: OracleRecord[] = [];
 
@@ -103,7 +104,7 @@ app.post(ROUTES.oracleParty, (req: Request, res: Response) => {
 
 app.put(ROUTES.oracleParty, (req: Request, res: Response) => {
   const { type, id } = oracleParty(req);
-  const { fspId, partySubIdOrType: subId } = req.body;
+  const { fspId, partySubIdOrType: subId = '' } = req.body;
   const records = findOracleRecords(type, id, subId);
   if (records.length === 0) {
     return sendOracleError(res, 404, '3200', `Generic ID not found - oracle record for ${type} Id ${id} not found`);
@@ -112,14 +113,23 @@ app.put(ROUTES.oracleParty, (req: Request, res: Response) => {
   res.status(200).end();
 });
 
-app.delete(ROUTES.oracleParty, (req: Request, res: Response) => {
-  const { type, id } = oracleParty(req);
-  const records = findOracleRecords(type, id);
+const deleteOracleRecord = (res: Response, type: string, id: string, subId: string) => {
+  const records = findOracleRecords(type, id, subId);
   if (records.length === 0) {
     return sendOracleError(res, 404, '3200', `Generic ID not found - oracle record for ${type} Id ${id} not found`);
   }
   records.forEach(record => oracleRecords.splice(oracleRecords.indexOf(record), 1));
   res.status(204).end();
+};
+
+app.delete(ROUTES.oracleParty, (req: Request, res: Response) => {
+  const { type, id } = oracleParty(req);
+  deleteOracleRecord(res, type, id, '');
+});
+
+app.delete(ROUTES.oracleSubIdParty, (req: Request, res: Response) => {
+  const { type, id } = oracleParty(req);
+  deleteOracleRecord(res, type, id, String(req.params.subId));
 });
 
 app.get(ROUTES.oracleRecords, (req: Request, res: Response) => {
