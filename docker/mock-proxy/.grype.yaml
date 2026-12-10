@@ -1,7 +1,22 @@
 ignore:
-  - vulnerability: GHSA-2g4f-4pwh-qvx6
+  - vulnerability: GHSA-4x64-245j-54h4
     include-aliases: true
-    reason: "Unfixable npm transitive vulnerability: ajv (moderate severity) as of 2026-05-12"
+    reason: >-
+      css-what 6.2.2 (moderate), through central-services-shared > shins > cheerio 1.2.0; the latest cheerio-select
+      still asks for css-what ^6 and the only fix, 8.1.0, is ESM-only. Test-only mock that never renders API docs.
+      Mirrors audit-ci.jsonc (expiry 2027-01-31).
+  - vulnerability: GHSA-2xp8-p559-r942
+    include-aliases: true
+    reason: >-
+      css-what 6.2.2 (moderate), through central-services-shared > shins > cheerio 1.2.0; the latest cheerio-select
+      still asks for css-what ^6 and the only fix, 8.1.0, is ESM-only. Test-only mock that never renders API docs.
+      Mirrors audit-ci.jsonc (expiry 2027-01-31).
+  - vulnerability: GHSA-9j36-46c5-8qff
+    include-aliases: true
+    reason: >-
+      css-what 6.2.2 (moderate), through central-services-shared > shins > cheerio 1.2.0; the latest cheerio-select
+      still asks for css-what ^6 and the only fix, 8.1.0, is ESM-only. Test-only mock that never renders API docs.
+      Mirrors audit-ci.jsonc (expiry 2027-01-31).
 output:
   - table
   - json
