@@ -31,6 +31,7 @@
 'use strict'
 
 const { setTimeout: sleep } = require('node:timers/promises')
+const { randomUUID } = require('node:crypto')
 const Sinon = require('sinon')
 const { createProxyCache } = require('@mojaloop/inter-scheme-proxy-cache-lib')
 const { Enum, Util } = require('@mojaloop/central-services-shared')
@@ -45,6 +46,7 @@ const partiesUtils = require('../../../../src/domain/parties/partiesUtils')
 const participant = require('../../../../src/models/participantEndpoint/facade')
 const oracle = require('../../../../src/models/oracle/facade')
 const oracleEndpointCached = require('../../../../src/models/oracle/oracleEndpointCached')
+const oracleGetCached = require('../../../../src/models/oracle/oracleGetCached')
 const libUtil = require('../../../../src/lib/util')
 const { logger } = require('../../../../src/lib')
 const { ERROR_MESSAGES } = require('../../../../src/constants')
@@ -211,6 +213,67 @@ describe('Parties Tests', () => {
       // eslint-disable-next-line no-unused-vars
       const [_, sendTo] = participant.sendRequest.lastCall.args
       expect(sendTo).toBe(proxy)
+    })
+
+    describe('oracle cleanup through the real oracle facade, with DELETE_PARTICIPANT_VALIDATION_ENABLED', () => {
+      const proxy = 'some-proxy'
+      let originalFlag
+
+      // answers the oracle's GETs with `owner`, and its DELETE with 204
+      const stubOracleHttp = (owner) => {
+        Util.Request.sendRequest = sandbox.stub().callsFake(async ({ method }) => (method === RestMethods.GET
+          ? { status: 200, data: { partyList: [{ fspId: owner }] } }
+          : { status: 204, data: '' }))
+      }
+      const oracleMethods = () => Util.Request.sendRequest.getCalls().map(call => call.args[0].method)
+      // the proxy cache keeps each lookup's sendToProxiesList across tests, keyed by source and party
+      const uniqueSource = () => `source-${randomUUID()}`
+
+      beforeEach(async () => {
+        originalFlag = Config.DELETE_PARTICIPANT_VALIDATION_ENABLED
+        Config.DELETE_PARTICIPANT_VALIDATION_ENABLED = true
+        Config.PROXY_CACHE_CONFIG.enabled = true
+        await oracleGetCached.initialize()
+        sandbox.stub(oracleEndpointCached, 'getOracleEndpointByType').resolves([{ value: 'http://oracle.local' }])
+        participant.sendRequest = sandbox.stub().resolves()
+        participant.sendErrorToParticipant = sandbox.stub().resolves()
+        Util.proxies.getAllProxiesNames = sandbox.stub().resolves([proxy])
+      })
+
+      afterEach(() => {
+        Config.DELETE_PARTICIPANT_VALIDATION_ENABLED = originalFlag
+      })
+
+      it('should delete the mapping of an external DFSP that has no proxy mapping, then trigger discovery', async () => {
+        const externalFsp = `extFsp-${Date.now()}`
+        participant.validateParticipant = sandbox.stub()
+          .onFirstCall().resolves({}) // source
+          .onSecondCall().resolves(null) // the oracle's fspId: not in the scheme
+        stubOracleHttp(externalFsp)
+        const headers = fixtures.partiesCallHeadersDto({ source: uniqueSource(), destination: '' })
+        const { params, method, query } = Helper.getByTypeIdRequest
+
+        await partiesDomain.getPartiesByTypeAndID(headers, params, method, query, Helper.mockSpan(), proxyCache)
+
+        expect(oracleMethods()).toEqual([RestMethods.GET, RestMethods.GET, RestMethods.DELETE]) // lookup, ownership read, delete
+        expect(participant.sendErrorToParticipant.callCount).toBe(0)
+        expect(participant.sendRequest.lastCall.args[1]).toBe(proxy)
+      })
+
+      it('should keep a mapping that does not point to the unknown destination, and still trigger discovery', async () => {
+        participant.validateParticipant = sandbox.stub()
+          .onFirstCall().resolves({}) // source
+          .onSecondCall().resolves(null) // destination: not in the scheme
+        stubOracleHttp('localOwnerFsp')
+        const headers = fixtures.partiesCallHeadersDto({ source: uniqueSource(), destination: `unknownDfsp-${Date.now()}` })
+        const { params, method, query } = Helper.getByTypeIdRequest
+
+        await partiesDomain.getPartiesByTypeAndID(headers, params, method, query, Helper.mockSpan(), proxyCache)
+
+        expect(oracleMethods()).toEqual([RestMethods.GET]) // the ownership read only
+        expect(participant.sendErrorToParticipant.callCount).toBe(0)
+        expect(participant.sendRequest.lastCall.args[1]).toBe(proxy)
+      })
     })
 
     it('should send request to proxy, if destination is not in the scheme, but has proxyMapping', async () => {

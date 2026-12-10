@@ -708,6 +708,62 @@ describe('Oracle Facade', () => {
     })
   })
 
+  describe('oracleRequest DELETE on behalf of the ALS (expectedOwner)', () => {
+    const { GET, DELETE } = Enums.Http.RestMethods
+    const OK = Enums.Http.ReturnCodes.OK.CODE
+    const DELETE_PARTY_INFO_ERROR = { apiErrorCode: { code: FSPIOPErrorCodes.DELETE_PARTY_INFO_ERROR.code } }
+    const headers = Object.freeze({ [Enums.Http.Headers.FSPIOP.SOURCE]: 'requesterFsp' })
+    const params = Object.freeze({ Type: 'MSISDN', ID: '123456' })
+    let originalFlag
+
+    const stubOracle = (partyList) => {
+      request.sendRequest = sandbox.stub().callsFake(async ({ method }) => (method === GET
+        ? { status: OK, data: { partyList } }
+        : { status: 204, data: '' }))
+    }
+    const sentMethods = () => request.sendRequest.getCalls().map(call => call.args[0].method)
+
+    beforeEach(() => {
+      originalFlag = Config.DELETE_PARTICIPANT_VALIDATION_ENABLED
+      sandbox.stub(oracleEndpointCached, 'getOracleEndpointByType').resolves([{ value: 'http://oracle.local' }])
+    })
+
+    afterEach(() => {
+      Config.DELETE_PARTICIPANT_VALIDATION_ENABLED = originalFlag
+    })
+
+    it.each([true, false])('deletes a mapping that points to the expected FSP (DELETE_PARTICIPANT_VALIDATION_ENABLED=%s)', async (flag) => {
+      Config.DELETE_PARTICIPANT_VALIDATION_ENABLED = flag
+      stubOracle([{ fspId: 'staleFsp' }])
+
+      await OracleFacade.oracleRequest(headers, DELETE, { ...params }, null, null, undefined, { expectedOwner: 'staleFsp' })
+
+      expect(sentMethods()).toEqual([GET, DELETE])
+    })
+
+    it.each([true, false])('keeps a mapping that points to another FSP (DELETE_PARTICIPANT_VALIDATION_ENABLED=%s)', async (flag) => {
+      Config.DELETE_PARTICIPANT_VALIDATION_ENABLED = flag
+      stubOracle([{ fspId: 'ownerFsp' }])
+
+      const err = await OracleFacade.oracleRequest(headers, DELETE, { ...params }, null, null, undefined, { expectedOwner: 'staleFsp' })
+        .catch(e => e)
+
+      expect(err).toMatchObject(DELETE_PARTY_INFO_ERROR)
+      expect(err.message).toContain('staleFsp')
+      expect(err.message).not.toContain('ownerFsp') // never reveal the current owner
+      expect(sentMethods()).toEqual([GET])
+    })
+
+    it('skips the ownership check of a DELETE without expectedOwner when DELETE_PARTICIPANT_VALIDATION_ENABLED is false', async () => {
+      Config.DELETE_PARTICIPANT_VALIDATION_ENABLED = false
+      stubOracle([{ fspId: 'ownerFsp' }])
+
+      await OracleFacade.oracleRequest(headers, DELETE, { ...params }, null, null)
+
+      expect(sentMethods()).toEqual([DELETE])
+    })
+  })
+
   describe('oracleBatchRequest', () => {
     it('sends a batch without a currency', async () => {
       // Arrange

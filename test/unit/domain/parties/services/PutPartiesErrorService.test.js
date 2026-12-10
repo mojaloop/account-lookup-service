@@ -61,6 +61,7 @@ describe('PutPartiesErrorService Tests -->', () => {
 
     expect(oracle.oracleRequest).toHaveBeenCalledTimes(2)
     expect(oracle.oracleRequest.mock.lastCall[1]).toBe(RestMethods.DELETE)
+    expect(oracle.oracleRequest.mock.lastCall[6]).toEqual({ expectedOwner: 'fspId' }) // the external DFSP the oracle named
     expect(participant.sendErrorToParticipant).toHaveBeenCalledTimes(1)
 
     const [sentTo, , payload, cbHeaders] = participant.sendErrorToParticipant.mock.lastCall
