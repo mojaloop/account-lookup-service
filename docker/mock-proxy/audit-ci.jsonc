@@ -4,6 +4,26 @@
   // Only use one of ["low": true, "moderate": true, "high": true, "critical": true]
   "moderate": true,
   "allowlist": [ // NOTE: Please add as much information as possible to any items added to the allowList
-    "GHSA-2g4f-4pwh-qvx6"
+    {
+      "GHSA-4x64-245j-54h4": {
+        "active": true,
+        "notes": "css-what <8.1.0, moderate: raw CSS structural delimiters are accepted and re-emitted in selectors. css-what 6.2.2 comes through @mojaloop/central-services-shared > shins > cheerio 1.2.0 > cheerio-select 2.1.0 / css-select 5, and the latest cheerio-select still asks for css-what ^6.1.0; the only fix, 8.1.0, is ESM-only and pairs with css-select 7. Test-only: the mock proxy runs in the integration-test compose stack, uses only Enum from central-services-shared and never renders API docs. Same advisory as in the service's audit-ci.jsonc.",
+        "expiry": "2027-01-31"
+      }
+    },
+    {
+      "GHSA-2xp8-p559-r942": {
+        "active": true,
+        "notes": "css-what <8.1.0, moderate: deeply nested selectors overflow the parser call stack. css-what 6.2.2 comes through @mojaloop/central-services-shared > shins > cheerio 1.2.0 > cheerio-select 2.1.0 / css-select 5, and the latest cheerio-select still asks for css-what ^6.1.0; the only fix, 8.1.0, is ESM-only and pairs with css-select 7. Test-only: the mock proxy runs in the integration-test compose stack, uses only Enum from central-services-shared and never renders API docs. Same advisory as in the service's audit-ci.jsonc.",
+        "expiry": "2027-01-31"
+      }
+    },
+    {
+      "GHSA-9j36-46c5-8qff": {
+        "active": true,
+        "notes": "css-what <8.1.0, moderate: serializing deeply nested selector ASTs exhausts the call stack. css-what 6.2.2 comes through @mojaloop/central-services-shared > shins > cheerio 1.2.0 > cheerio-select 2.1.0 / css-select 5, and the latest cheerio-select still asks for css-what ^6.1.0; the only fix, 8.1.0, is ESM-only and pairs with css-select 7. Test-only: the mock proxy runs in the integration-test compose stack, uses only Enum from central-services-shared and never renders API docs. Same advisory as in the service's audit-ci.jsonc.",
+        "expiry": "2027-01-31"
+      }
+    }
   ]
 }
