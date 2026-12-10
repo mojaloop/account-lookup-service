@@ -31,6 +31,10 @@
         "notes": "sanitize-html <2.18.0, moderate: meta http-equiv=refresh content still ships javascript: / data: URLs. Held at 2.17.5 at the root and under shins: 2.17.6+ (including the 2.18.0 fix) pulls ESM-only htmlparser2 12, which jest 29 (pinned in .ncurc.yaml) cannot load, so every unit suite fails at require('@mojaloop/central-services-shared'). Reachable at runtime: src/plugins.js registers the central-services-shared APIDocumentation plugin at startup when API_DOC_ENDPOINTS_ENABLED is on, the default in config/default.json, and that plugin renders the docs through widdershins and shins. Its only input is the service's own OpenAPI document (openAPIBackend.document), never request data. Move to sanitize-html 2.18 once jest 30 is unblocked.",
         "expiry": "2027-01-31"
       }
-    }
+    },
+    "GHSA-4x64-245j-54h4",
+    "GHSA-2xp8-p559-r942",
+    "GHSA-9j36-46c5-8qff",
+    "GHSA-c6wh-w8c3-cv3g"
   ]
 }

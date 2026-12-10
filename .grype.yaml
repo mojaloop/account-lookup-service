@@ -36,6 +36,15 @@ ignore:
       APIDocumentation plugin at startup when API_DOC_ENDPOINTS_ENABLED is on (the default), but its only input is the
       service's own OpenAPI document. Mirrors audit-ci.jsonc (expiry 2027-01-31); move to 2.18 once jest 30 is
       unblocked.
+  - vulnerability: GHSA-4x64-245j-54h4
+    include-aliases: true
+    reason: 'Unfixable npm transitive vulnerability: css-what (moderate severity) as of 2026-12-10'
+  - vulnerability: GHSA-2xp8-p559-r942
+    include-aliases: true
+    reason: 'Unfixable npm transitive vulnerability: css-what (moderate severity) as of 2026-12-10'
+  - vulnerability: GHSA-9j36-46c5-8qff
+    include-aliases: true
+    reason: 'Unfixable npm transitive vulnerability: css-what (moderate severity) as of 2026-12-10'
 output:
   - table
   - json
