@@ -103,14 +103,17 @@ const oracleRequest = async (headers, method, params = {}, query = {}, payload =
       await validatePartyUpdate({ source, destination, headers, params, payload, assertPendingAcquire })
     }
 
-    if (method.toUpperCase() === RestMethods.DELETE && (expectedOwner || Config.DELETE_PARTICIPANT_VALIDATION_ENABLED)) {
+    const isDelete = method.toUpperCase() === RestMethods.DELETE
+
+    if (isDelete && (expectedOwner || Config.DELETE_PARTICIPANT_VALIDATION_ENABLED)) {
       step = 'validatePartyDeletion'
-      await validatePartyDeletion({ url, source, destination, headers, params, expectedOwner })
+      await validatePartyDeletion({ source, destination, headers, params, partySubIdOrType, expectedOwner, assertPendingAcquire })
     }
 
     step = 'sendHttpRequest'
     return await sendHttpRequest({
-      url,
+      // a SubId record is deleted through the oracle's /{SubId} route: the base path only deletes the base record
+      url: isDelete && partySubIdOrType ? `${url}/${encodeURIComponent(partySubIdOrType)}` : url,
       headers,
       source,
       destination,
@@ -269,47 +272,56 @@ const validatePartyOwnership = async ({
   return true
 }
 
+// The ownership read goes to the same oracle as the write (the type's default oracle, so no currency),
+// scoped to the partySubIdOrType the write targets
+const ownershipReadUrl = ({ params, subId, assertPendingAcquire }) => determineOracleEndpoint({
+  method: RestMethods.GET,
+  params,
+  query: { partySubIdOrType: subId },
+  assertPendingAcquire
+})
+
+// In scope are the records a party lookup routes by (see GetPartiesService #filterOraclePartyList):
+// the base record without a SubId, otherwise the SubId's own record, matched exactly because the
+// template HTML-escapes the SubId in the GET URL
+const isInSubIdScope = (subId) => (party) => (subId ? party.partySubIdOrType === subId : party.partySubIdOrType == null)
+
 /**
- * Verifies that the party being deleted belongs to the requesting FSP, or to `expectedOwner` when the ALS deletes
- * a mapping on its own behalf.
+ * Verifies that the party mapping a DELETE would remove belongs to the requesting FSP, or to `expectedOwner`
+ * when the ALS deletes a mapping on its own behalf. A DELETE with a SubId is checked against that SubId's
+ * record, one without against the base record.
  */
-const validatePartyDeletion = async ({ url, source, destination, headers, params, expectedOwner }) => validatePartyOwnership({
-  url,
+const validatePartyDeletion = async ({
+  source, destination, headers, params, partySubIdOrType, expectedOwner, assertPendingAcquire
+}) => validatePartyOwnership({
+  url: await ownershipReadUrl({ params, subId: partySubIdOrType, assertPendingAcquire }),
   source,
   destination,
   headers,
   params,
   expectedOwner: expectedOwner || source,
   fspiopErrorCode: ErrorHandler.Enums.FSPIOPErrorCodes.DELETE_PARTY_INFO_ERROR,
+  isInScope: isInSubIdScope(partySubIdOrType),
   log: logger.child({ component: 'validatePartyDeletion', params })
 })
 
 /**
  * Verifies that the party mapping a PUT would update belongs to the requesting FSP.
  *
- * The GET goes to the same oracle as the PUT (the type's default oracle, so no currency) and is
- * scoped to the partySubIdOrType the PUT body carries: the SubId path parameter, or one sent in the
- * body of a PUT without SubId, which the oracle would honour. In scope are the records a party
- * lookup routes by (see GetPartiesService #filterOraclePartyList), matched exactly, because the
- * template HTML-escapes the SubId in the GET URL.
+ * Scoped to the partySubIdOrType the PUT body carries: the SubId path parameter, or one sent in the
+ * body of a PUT without SubId, which the oracle would honour.
  */
 const validatePartyUpdate = async ({ source, destination, headers, params, payload, assertPendingAcquire }) => {
   const scopedSubId = payload?.partySubIdOrType
-  const url = await determineOracleEndpoint({
-    method: RestMethods.GET,
-    params,
-    query: { partySubIdOrType: scopedSubId },
-    assertPendingAcquire
-  })
 
   return validatePartyOwnership({
-    url,
+    url: await ownershipReadUrl({ params, subId: scopedSubId, assertPendingAcquire }),
     source,
     destination,
     headers,
     params,
     fspiopErrorCode: ErrorHandler.Enums.FSPIOPErrorCodes.ADD_PARTY_INFO_ERROR,
-    isInScope: party => (scopedSubId ? party.partySubIdOrType === scopedSubId : party.partySubIdOrType == null),
+    isInScope: isInSubIdScope(scopedSubId),
     log: logger.child({ component: 'validatePartyUpdate', params })
   })
 }

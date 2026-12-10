@@ -19,5 +19,6 @@ console.log({
 export const ROUTES = {
   history: '/history',
   oracleParty: '/oracle/participants/:type/:id',
+  oracleSubIdParty: '/oracle/participants/:type/:id/:subId',
   oracleRecords: '/oracle-records', // test-only: read or reset the mock oracle's records
 } as const;
