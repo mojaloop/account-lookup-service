@@ -28,6 +28,7 @@
 
 const Mustache = require('mustache')
 const request = require('@mojaloop/central-services-shared').Util.Request
+const { makeAcceptContentTypeHeader } = require('@mojaloop/central-services-shared').Util.Headers
 const Enums = require('@mojaloop/central-services-shared').Enum
 const ErrorHandler = require('@mojaloop/central-services-error-handling')
 const Metrics = require('@mojaloop/central-services-metrics')
@@ -39,7 +40,7 @@ const { hubNameRegex } = require('../../lib/util').hubNameConfig
 const oracleEndpointCached = require('../oracle/oracleEndpointCached')
 const { oracleGetCached } = require('./oracleGetCached')
 
-const { Headers, RestMethods, ReturnCodes } = Enums.Http
+const { Headers, HeaderResources, RestMethods, ReturnCodes } = Enums.Http
 
 const histOracleRequest = Metrics.getHistogram(
   'egress_oracleRequest',
@@ -92,6 +93,11 @@ const oracleRequest = async (headers, method, params = {}, query = {}, payload =
     }
 
     if (partySubIdOrType && payload) payload.partySubIdOrType = partySubIdOrType
+
+    if (method.toUpperCase() === RestMethods.PUT) {
+      step = 'validatePartyUpdate'
+      await validatePartyUpdate({ source, destination, headers, params, payload, assertPendingAcquire })
+    }
 
     if (method.toUpperCase() === RestMethods.DELETE && Config.DELETE_PARTICIPANT_VALIDATION_ENABLED) {
       step = 'validatePartyDeletion'
@@ -203,20 +209,34 @@ const sendOracleGetRequest = async ({
   }
 }
 
+// FSPIOP PUT requests carry no Accept header, but the ownership check sends a GET, which needs one
+const withAcceptHeader = (headers) => headers[Headers.GENERAL.ACCEPT.value]
+  ? headers
+  : {
+      ...headers,
+      [Headers.GENERAL.ACCEPT.value]: makeAcceptContentTypeHeader(
+        HeaderResources.PARTICIPANTS,
+        Config.PROTOCOL_VERSIONS.ACCEPT.DEFAULT
+      )
+    }
+
 /**
- * Verifies that the party being deleted belongs to the requesting FSP.
+ * Verifies that the party mapping a write would change belongs to the requesting FSP.
+ *
+ * Reads the current records with an uncached GET and requires at least one record in scope of the
+ * write, and every record the oracle returns to belong to the requesting FSP.
  *
  * Known limitation (TOCTOU): ownership is checked with a GET and then acted on
- * with a separate DELETE, so a race exists if ownership changes between the two
+ * with a separate request, so a race exists if ownership changes between the two
  * calls. The probability is low and this cannot be fully enforced at the HTTP
  * layer; documented here as a known issue.
  */
-const validatePartyDeletion = async ({ url, source, destination, headers, params }) => {
-  const log = logger.child({ component: 'validatePartyDeletion', params })
-  // If the request is a DELETE request, we need to ensure that the participant belongs to the requesting FSP
+const validatePartyOwnership = async ({
+  url, source, destination, headers, params, fspiopErrorCode, isInScope = () => true, log
+}) => {
   const getParticipantResponse = await sendHttpRequest({
     url,
-    headers,
+    headers: withAcceptHeader(headers),
     source,
     destination,
     method: RestMethods.GET
@@ -229,20 +249,63 @@ const validatePartyDeletion = async ({ url, source, destination, headers, params
     // todo: clarify if we need to throw PARTY_NOT_FOUND
   }
 
-  const participant = getParticipantResponse.data
-  if (!Array.isArray(participant?.partyList) || participant.partyList.length === 0) {
+  const { partyList } = getParticipantResponse.data || {}
+  const parties = Array.isArray(partyList) ? partyList : []
+  if (!parties.some(isInScope)) {
     const errMessage = 'No participant found for the party'
     log.warn(errMessage)
-    throw ErrorHandler.Factory.createFSPIOPError(ErrorHandler.Enums.FSPIOPErrorCodes.DELETE_PARTY_INFO_ERROR, errMessage)
+    throw ErrorHandler.Factory.createFSPIOPError(fspiopErrorCode, errMessage)
   }
 
-  const party = participant.partyList[0] // todo: clarify why we check only the first party?
-  if (party.fspId !== source) {
+  if (parties.some(party => party.fspId !== source)) {
     const errMessage = `The party ${params.Type}:${params.ID} does not belong to the requesting FSP`
     log.warn(errMessage)
-    throw ErrorHandler.Factory.createFSPIOPError(ErrorHandler.Enums.FSPIOPErrorCodes.DELETE_PARTY_INFO_ERROR, errMessage)
+    throw ErrorHandler.Factory.createFSPIOPError(fspiopErrorCode, errMessage)
   }
   return true
+}
+
+/**
+ * Verifies that the party being deleted belongs to the requesting FSP.
+ */
+const validatePartyDeletion = async ({ url, source, destination, headers, params }) => validatePartyOwnership({
+  url,
+  source,
+  destination,
+  headers,
+  params,
+  fspiopErrorCode: ErrorHandler.Enums.FSPIOPErrorCodes.DELETE_PARTY_INFO_ERROR,
+  log: logger.child({ component: 'validatePartyDeletion', params })
+})
+
+/**
+ * Verifies that the party mapping a PUT would update belongs to the requesting FSP.
+ *
+ * The GET goes to the same oracle as the PUT (the type's default oracle, so no currency) and is
+ * scoped to the partySubIdOrType the PUT body carries: the SubId path parameter, or one sent in the
+ * body of a PUT without SubId, which the oracle would honour. In scope are the records a party
+ * lookup routes by (see GetPartiesService #filterOraclePartyList), matched exactly, because the
+ * template HTML-escapes the SubId in the GET URL.
+ */
+const validatePartyUpdate = async ({ source, destination, headers, params, payload, assertPendingAcquire }) => {
+  const scopedSubId = payload?.partySubIdOrType
+  const url = await determineOracleEndpoint({
+    method: RestMethods.GET,
+    params,
+    query: { partySubIdOrType: scopedSubId },
+    assertPendingAcquire
+  })
+
+  return validatePartyOwnership({
+    url,
+    source,
+    destination,
+    headers,
+    params,
+    fspiopErrorCode: ErrorHandler.Enums.FSPIOPErrorCodes.ADD_PARTY_INFO_ERROR,
+    isInScope: party => (scopedSubId ? party.partySubIdOrType === scopedSubId : party.partySubIdOrType == null),
+    log: logger.child({ component: 'validatePartyUpdate', params })
+  })
 }
 
 /**

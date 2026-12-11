@@ -190,6 +190,53 @@ If you want to run integration tests in a repetitive manner, you can startup the
 | `JEST_JUNIT_OUTPUT_NAME`  | The filename (inside the docker container) for the jest runner         | `junit.xml` | `junit.xml` |
 | `RESULTS_DIR`             | The output directory (on the host machine) that the test results is copied to | `/tmp` | `/tmp` |
 
+### Participant mapping ownership tests
+
+`test/integration/api/participants.test.js` checks that only the participant that owns a party mapping can change it
+through `PUT /participants/{Type}/{ID}` and its `{SubId}` variant:
+
+- an update from another participant gets a `3003` error callback, the oracle record keeps its owner, and a later
+  `GET /parties` from a third participant is still forwarded to the owner;
+- an update whose body `fspId` differs from `FSPIOP-Source` gets a `3100` error callback, and the oracle is not called;
+- the owner can update its own mapping: the oracle receives the ownership read, then the `PUT`;
+- the same holds for a mapping registered with a `SubId`.
+
+The suite uses the `ACCOUNT_ID` party id type and registers its own oracle and three participants. The oracle and the
+participants' callback endpoints all point at the mock proxy (`docker/mock-proxy`). It records every request it
+receives (`GET /history`) and serves a stateful oracle that mirrors `als-msisdn-oracle-svc`: `GET /oracle-records`
+lists its records and `DELETE /oracle-records` clears them.
+
+With the stack up and onboarded (`npm run dc:up`, `npm run wait-4-docker`, then `npm run migrate && npm run onboarding`
+once), the suite runs on its own with:
+
+```bash
+npx jest --config=./jest-int.config.js --runInBand test/integration/api/participants.test.js
+```
+
+The first test, step by step:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as DFSP B (owner)
+    participant A as DFSP A
+    participant C as DFSP C
+    participant ALS
+    participant O as Oracle (mock proxy)
+    B->>ALS: POST /participants/ACCOUNT_ID/{ID} {fspId: B}
+    ALS->>O: POST /participants/ACCOUNT_ID/{ID} {fspId: B}
+    ALS-->>B: PUT /participants/ACCOUNT_ID/{ID}
+    A->>ALS: PUT /participants/ACCOUNT_ID/{ID} {fspId: A}
+    ALS->>O: GET /participants/ACCOUNT_ID/{ID}
+    O-->>ALS: partyList: [{fspId: B}]
+    Note over ALS: the owner is B, not FSPIOP-Source A,<br/>so the PUT is not sent to the oracle
+    ALS-->>A: PUT /participants/ACCOUNT_ID/{ID}/error (3003)
+    C->>ALS: GET /parties/ACCOUNT_ID/{ID}
+    ALS->>O: GET /participants/ACCOUNT_ID/{ID}
+    O-->>ALS: partyList: [{fspId: B}]
+    ALS->>B: GET /parties/ACCOUNT_ID/{ID}
+```
+
 ## Auditing Dependencies
 
 We use `audit-ci` along with `npm audit` to check dependencies for node vulnerabilities, and keep track of resolved dependencies with an `audit-ci.jsonc` file.

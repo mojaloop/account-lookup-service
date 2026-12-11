@@ -428,7 +428,7 @@ describe('participant Tests', () => {
       oracle.oracleRequest = sandbox.stub().resolves({
         data: {
           partyList: [
-            { fspId: 'fsp2' }
+            { fspId: 'fsp1' }
           ]
         }
       })
@@ -445,7 +445,7 @@ describe('participant Tests', () => {
       }
       const method = 'put'
       const payload = {
-        fspId: 'fsp2',
+        fspId: 'fsp1',
         currency: 'USD'
       }
 
@@ -455,7 +455,54 @@ describe('participant Tests', () => {
       // Assert
       expect(participant.sendRequest.callCount).toBe(1)
       const firstCallArgs = participant.sendRequest.getCall(0).args
-      expect(firstCallArgs[0][Enums.Http.Headers.FSPIOP.DESTINATION]).toBe('fsp2')
+      expect(firstCallArgs[0][Enums.Http.Headers.FSPIOP.DESTINATION]).toBe('fsp1')
+    })
+
+    describe('ownership of the updated mapping', () => {
+      const putHeaders = Object.freeze({
+        'content-type': 'application/vnd.interoperability.participants+json;version=1.1',
+        date: '2019-05-24 08:52:19',
+        'fspiop-source': 'fsp1'
+      })
+
+      beforeEach(() => {
+        participant.validateParticipant = sandbox.stub().resolves({})
+        oracle.oracleRequest = sandbox.stub().resolves({ data: { partyList: [{ fspId: 'fsp1' }] } })
+        participant.sendRequest = sandbox.stub().resolves()
+        participant.sendErrorToParticipant = sandbox.stub().resolves()
+      })
+
+      it.each([
+        ['a different FSP', { ID: '123456', Type: 'MSISDN' }, { fspId: 'fsp2', currency: 'USD' }, Enums.EndPoints.FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_PUT_ERROR],
+        ['a different FSP with SubId', { ID: '123456', Type: 'MSISDN', SubId: 'subId' }, { fspId: 'fsp2', currency: 'USD' }, Enums.EndPoints.FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_SUB_ID_PUT_ERROR],
+        ['no FSP', { ID: '123456', Type: 'MSISDN' }, { currency: 'USD' }, Enums.EndPoints.FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_PUT_ERROR]
+      ])('rejects with a validation error when the body fspId names %s', async (_, params, payload, errorCallbackEndpointType) => {
+        await participantsDomain.putParticipantsByTypeAndID(putHeaders, params, 'put', payload)
+
+        expect(oracle.oracleRequest.callCount).toBe(0)
+        expect(participant.sendRequest.callCount).toBe(0)
+        expect(participant.sendErrorToParticipant.callCount).toBe(1)
+        const [sendTo, endpointType, errorInfo] = participant.sendErrorToParticipant.getCall(0).args
+        expect(sendTo).toBe('fsp1')
+        expect(endpointType).toBe(errorCallbackEndpointType)
+        expect(errorInfo.errorInformation.errorCode).toBe('3100')
+      })
+
+      it('sends one error callback and no success callback when the oracle facade rejects the update', async () => {
+        oracle.oracleRequest = sandbox.stub().rejects(ErrorHandler.Factory.createFSPIOPError(
+          ErrorHandler.Enums.FSPIOPErrorCodes.ADD_PARTY_INFO_ERROR,
+          'The party MSISDN:123456 does not belong to the requesting FSP'
+        ))
+
+        await participantsDomain.putParticipantsByTypeAndID(putHeaders, { ID: '123456', Type: 'MSISDN' }, 'put', { fspId: 'fsp1', currency: 'USD' })
+
+        expect(oracle.oracleRequest.callCount).toBe(1)
+        expect(participant.sendRequest.callCount).toBe(0)
+        expect(participant.sendErrorToParticipant.callCount).toBe(1)
+        const [sendTo, , errorInfo] = participant.sendErrorToParticipant.getCall(0).args
+        expect(sendTo).toBe('fsp1')
+        expect(errorInfo.errorInformation.errorCode).toBe('3003')
+      })
     })
 
     it('handles the case where `oracleRequest` returns has no response.data', async () => {
