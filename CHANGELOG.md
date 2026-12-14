@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [17.16.11](https://github.com/mojaloop/account-lookup-service/compare/v17.16.10...v17.16.11) (2026-12-11)
+
+
+### Bug Fixes
+
+* **participants:** require the requesting FSP to own the mapping it updates ([#669](https://github.com/mojaloop/account-lookup-service/issues/669)) ([81c3d93](https://github.com/mojaloop/account-lookup-service/commit/81c3d93632c97730c91b827d3c3bda2a5aa4a676))
+
+
+### Chore
+
+* **sbom:** update sbom [skip ci] ([8ffcfac](https://github.com/mojaloop/account-lookup-service/commit/8ffcfac7479e4a7429054184eece0b85534f31d1))
+
 ### [17.16.10](https://github.com/mojaloop/account-lookup-service/compare/v17.16.8...v17.16.10) (2026-12-03)
 
 
