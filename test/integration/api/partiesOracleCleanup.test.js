@@ -43,6 +43,7 @@ const runId = Date.now().toString(36)
 const REQUESTER = PAYER_DFSP // a scheme participant, onboarded by prepareTestParticipants
 const OWNER = `cleanOwn${runId}` // a scheme participant that owns a mapping
 const EXTERNAL_DFSP = `cleanExt${runId}` // neither a scheme participant nor mapped to a proxy
+const UNRELATED_FSP = `cleanOth${runId}` // another external FSP, unrelated to EXTERNAL_DFSP's mappings
 let partyCount = 0
 const newPartyId = () => `pid${runId}${++partyCount}`
 
@@ -65,6 +66,19 @@ const oracleCalls = (history, partyId) => history
   .map(entry => entry.method)
 
 const isDiscoveryRequest = partyId => entry => entry.method === 'GET' && entry.path === partiesPath(partyId)
+
+const isErrorToRequester = partyId => entry => entry.method === 'PUT' &&
+  entry.path === `${partiesPath(partyId)}/error` &&
+  entry.headers[Headers.FSPIOP.DESTINATION] === REQUESTER
+
+const sendErrorCallbackThroughProxy = ({ partyId, source }) => alsClient.putPartiesError({
+  partyId,
+  partyIdType: PARTY_ID_TYPE,
+  source,
+  destination: REQUESTER,
+  proxy: PROXY_NAME,
+  body: fixtures.errorCallbackResponseDto()
+})
 
 describe('Oracle cleanup by the ALS during party lookups -->', () => {
   beforeAll(async () => {
@@ -111,22 +125,26 @@ describe('Oracle cleanup by the ALS during party lookups -->', () => {
     await addOracleRecord(partyId, EXTERNAL_DFSP)
     await proxyClient.deleteHistory()
 
-    const result = await alsClient.putPartiesError({
-      partyId,
-      partyIdType: PARTY_ID_TYPE,
-      source: EXTERNAL_DFSP,
-      destination: REQUESTER,
-      proxy: PROXY_NAME,
-      body: fixtures.errorCallbackResponseDto()
-    })
+    const result = await sendErrorCallbackThroughProxy({ partyId, source: EXTERNAL_DFSP })
     expect(result.status).toBe(200)
 
-    const isErrorToRequester = entry => entry.method === 'PUT' &&
-      entry.path === `${partiesPath(partyId)}/error` &&
-      entry.headers[Headers.FSPIOP.DESTINATION] === REQUESTER
-    const history = await proxyClient.waitForHistoryEntry(isErrorToRequester)
+    const history = await proxyClient.waitForHistoryEntry(isErrorToRequester(partyId))
     expect(oracleCalls(history, partyId)).toEqual(['GET', 'GET', 'DELETE']) // lookup, ownership read, cleanup
     expect(await oracleOwners(partyId)).toEqual([])
-    expect(history.filter(isErrorToRequester).length).toBe(1)
+    expect(history.filter(isErrorToRequester(partyId)).length).toBe(1)
+  })
+
+  test('should keep the mapping of an external DFSP when an unrelated FSP sends the error callback, and still forward the error', async () => {
+    const partyId = newPartyId()
+    await addOracleRecord(partyId, EXTERNAL_DFSP)
+    await proxyClient.deleteHistory()
+
+    const result = await sendErrorCallbackThroughProxy({ partyId, source: UNRELATED_FSP })
+    expect(result.status).toBe(200)
+
+    const history = await proxyClient.waitForHistoryEntry(isErrorToRequester(partyId))
+    expect(oracleCalls(history, partyId)).toEqual(['GET']) // the lookup of the mapping only: no cleanup
+    expect(await oracleOwners(partyId)).toEqual([EXTERNAL_DFSP])
+    expect(history.filter(isErrorToRequester(partyId)).length).toBe(1)
   })
 })

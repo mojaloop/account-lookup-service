@@ -243,15 +243,18 @@ sequenceDiagram
 #### Oracle cleanup during party lookups
 
 `test/integration/api/partiesOracleCleanup.test.js` covers the oracle mappings the ALS deletes on its own while
-it handles a lookup. Before deleting, the ALS checks that the mapping still points to the FSP it cannot reach, so the
-cleanup never removes another participant's mapping:
+it handles a lookup. Before deleting, the ALS checks that the mapping still points to the FSP the cleanup is about, so
+a cleanup never removes the mapping of a participant of this scheme. An error callback leads to a cleanup only when it
+comes from the external FSP the mapping points to, or through the proxy mapped to that FSP, since errors raised by the
+other scheme's switch carry the switch as source. Any other error callback leaves the mapping in place:
 
 - the oracle points to an external DFSP that has no proxy mapping: the ALS deletes the mapping and starts
   inter-scheme discovery;
 - the lookup names an `FSPIOP-Destination` that is neither in the scheme nor mapped to a proxy, while the mapping
   belongs to a participant: the mapping stays, and discovery still starts;
-- an external DFSP's error callback arrives through the proxy outside a discovery: the ALS deletes that DFSP's
-  mapping and forwards the error to the requester.
+- an external DFSP's own error callback arrives through the proxy outside a discovery: the ALS deletes that DFSP's
+  mapping and forwards the error to the requester;
+- the same error callback from an unrelated FSP: the mapping stays, and the error is still forwarded.
 
 It uses the `PERSONAL_ID` party id type with its own oracle at the mock proxy, which also plays the scheme's proxy.
 It runs on its own the same way:
