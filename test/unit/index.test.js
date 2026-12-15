@@ -36,9 +36,32 @@ let Command
 let sandbox
 const Config = require('../../src/lib/config')
 
+const mockStartingProcess = jest.fn()
+jest.mock('@mojaloop/central-services-shared', () => {
+  const actual = jest.requireActual('@mojaloop/central-services-shared')
+  return { ...actual, Util: { ...actual.Util, startingProcess: mockStartingProcess } }
+})
+
+const mockServer = { startServers: jest.fn(), stop: jest.fn() }
+jest.mock('../../src/server.js', () => mockServer)
+
+const runWithArgs = (args) => {
+  jest.doMock('../../src/lib/argv.js', () => ({ getArgs: () => args }))
+  require('../../src/index.js')
+}
+
+const assertStartedWith = async (servers) => {
+  expect(mockStartingProcess).toHaveBeenCalledTimes(1)
+  const [startFn, stopFn] = mockStartingProcess.mock.calls[0]
+  await startFn()
+  expect(mockServer.startServers).toHaveBeenCalledWith(Config, servers)
+  expect(stopFn).toBe(mockServer.stop)
+}
+
 describe('Base Tests', () => {
   beforeEach(() => {
     jest.resetModules()
+    jest.clearAllMocks()
 
     Sinon = require('sinon')
     Command = require('commander').Command
@@ -47,93 +70,34 @@ describe('Base Tests', () => {
   })
 
   afterEach(() => {
+    sandbox.restore()
     jest.restoreAllMocks()
   })
 
   it('should display help if called with no args', () => {
-    // Arrange
-    const sandbox = Sinon.createSandbox()
-    const mockInitStub = sandbox.stub()
     const helpStub = sandbox.stub(Command.prototype, 'help').returns(true)
 
-    jest.mock('../../src/server.js', () => ({ initializeApi: mockInitStub, initializeAdmin: mockInitStub }))
-    jest.mock('../../src/lib/argv.js', () => ({
-      getArgs: () => []
-    }))
+    runWithArgs([])
 
-    // Act
-    require('../../src/index')
-    // Assert
-    // When starting with help, the help() method gets called
     expect(helpStub.callCount).toBe(1)
+    expect(mockStartingProcess).not.toHaveBeenCalled()
   })
 
-  it('should start the server with the default config', () => {
-    // Arrange
-    const mockInitStub = sandbox.stub()
-    const mockArgs = [
-      'node',
-      'src/index.js',
-      'server'
-    ]
-    jest.mock('../../src/server.js', () => ({ initializeApi: mockInitStub, initializeAdmin: mockInitStub }))
-    jest.mock('../../src/lib/argv.js', () => ({
-      getArgs: () => mockArgs
-    }))
+  it('should start the api and admin servers with the default config', async () => {
+    runWithArgs(['node', 'src/index.js', 'server'])
 
-    // Act
-    require('../../src/index.js')
-
-    // Assert
-    // When starting with default args, both the admin and api servers get startec
-    expect(mockInitStub.calledTwice).toBe(true)
+    await assertStartedWith({ api: true, admin: true })
   })
 
-  it('should start the server with the --api config', () => {
-    // Arrange
-    const mockInitStub = sandbox.stub()
-    const mockArgs = [
-      'node',
-      'src/index.js',
-      'server',
-      '--api'
-    ]
-    jest.mock('../../src/server.js', () => ({ initializeApi: mockInitStub }))
-    jest.mock('../../src/lib/argv.js', () => ({
-      getArgs: () => mockArgs
-    }))
+  it('should start the api server with the --api config', async () => {
+    runWithArgs(['node', 'src/index.js', 'server', '--api'])
 
-    // Act
-    require('../../src/index.js')
-
-    // Assert
-    // When starting with default args, both the admin and api servers get startec
-    expect(mockInitStub.callCount).toBe(1)
-    const initStubArgs = mockInitStub.getCall(0).args
-    expect(initStubArgs[0]).toStrictEqual(Config)
+    await assertStartedWith({ api: true })
   })
 
-  it('should start the server with the --admin config', () => {
-    // Arrange
-    const mockInitStub = sandbox.stub()
-    const mockArgs = [
-      'node',
-      'src/index.js',
-      'server',
-      '--admin'
-    ]
-    jest.mock('../../src/server.js', () => ({ initializeAdmin: mockInitStub }))
-    jest.mock('../../src/lib/argv.js', () => ({
-      getArgs: () => mockArgs
-    }))
+  it('should start the admin server with the --admin config', async () => {
+    runWithArgs(['node', 'src/index.js', 'server', '--admin'])
 
-    // Act
-    require('../../src/index.js')
-
-    // Assert
-    // When starting with default args, both the admin and api servers get startec
-    expect(mockInitStub.callCount).toBe(1)
-    const initStubArgs = mockInitStub.getCall(0).args
-    expect(initStubArgs[0]).toStrictEqual(Config)
+    await assertStartedWith({ admin: true })
   })
 })

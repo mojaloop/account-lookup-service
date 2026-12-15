@@ -32,20 +32,12 @@
 
 const process = require('node:process')
 const { Command } = require('commander')
+const { Util: { startingProcess } } = require('@mojaloop/central-services-shared')
 const Package = require('../../package.json')
 const Server = require('../server')
 const { HANDLER_TYPES } = require('../constants')
 const Config = require('../lib/config')
 const log = require('../lib').logger.child('ALS-timeout-handler')
-
-process.on('uncaughtException', (err, origin) => {
-  log.error(`uncaughtException event [origin: ${origin}]: `, err)
-  process.exit(2)
-})
-process.on('unhandledRejection', (err) => {
-  log.error('unhandledRejection event: ', err)
-  process.exit(3)
-})
 
 const Program = new Command()
 
@@ -70,7 +62,7 @@ Program.command('handlers')
       return
     }
 
-    module.exports = await Server.initializeHandlers(handlers, Config, log)
+    module.exports = startingProcess(() => Server.initializeHandlers(handlers, Config, log), Server.stop)
   })
 
 if (Array.isArray(process.argv) && process.argv.length > 2) {

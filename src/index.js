@@ -27,6 +27,7 @@
 process.env.HTTP_DEFAULT_RETRIES = process.env.HTTP_DEFAULT_RETRIES || '0'
 // todo: think better way to avoid reties
 
+const { Util: { startingProcess } } = require('@mojaloop/central-services-shared')
 const Server = require('./server')
 const PJson = require('../package.json')
 const { Command } = require('commander')
@@ -48,16 +49,17 @@ Program.command('server') // sub-command name, coffeeType = type, required
 
   // function to execute when command is uses
   .action(async (args) => {
+    let servers
     if (args.api) {
       Logger.isDebugEnabled && Logger.debug('CLI: Executing --api')
-      module.exports = Server.initializeApi(Config)
+      servers = { api: true }
     } else if (args.admin) {
       Logger.isDebugEnabled && Logger.debug('CLI: Executing --admin')
-      module.exports = Server.initializeAdmin(Config)
+      servers = { admin: true }
     } else {
-      module.exports = Server.initializeAdmin(Config)
-      module.exports = Server.initializeApi(Config)
+      servers = { api: true, admin: true }
     }
+    module.exports = startingProcess(() => Server.startServers(Config, servers), Server.stop)
   })
 
 if (Array.isArray(argv) && argv.length > 1) {

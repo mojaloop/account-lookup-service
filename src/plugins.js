@@ -45,15 +45,16 @@ const {
 
 const { logger } = require('./lib')
 const Config = require('./lib/config')
+const { pathForInterface } = require('./lib/util')
 
-const registerPlugins = async (server, openAPIBackend) => {
+const registerPlugins = async (server, openAPIBackend, isAdmin = false) => {
   await server.register(OpenapiBackendValidator)
 
   if (Config.API_DOC_ENDPOINTS_ENABLED) {
     await server.register({
       plugin: APIDocumentation,
       options: {
-        document: openAPIBackend.document
+        pathToSwaggerFile: pathForInterface({ isAdmin, isMockInterface: false })
       }
     })
   }
@@ -124,7 +125,12 @@ const registerPlugins = async (server, openAPIBackend) => {
       resources,
       supportedProtocolContentVersions,
       supportedProtocolAcceptVersions,
-      apiType: Config.API_TYPE
+      apiType: Config.API_TYPE,
+      proxies: {
+        switchUrl: Config.SWITCH_ENDPOINT,
+        hubName: Config.HUB_NAME,
+        cacheConfig: Config.CENTRAL_SHARED_PARTICIPANT_CACHE_CONFIG
+      }
     }
   }
 

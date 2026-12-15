@@ -66,7 +66,7 @@ describe('Plugin Tests', () => {
     // Assert
     expect(server.register.callCount).toBe(11)
     const firstCallArgs = server.register.getCall(1).args
-    expect(firstCallArgs[0].options.document.info.title.includes('Open API for FSP Interoperability (FSPIOP) (Implementation Friendly Version)')).toBe(true)
+    expect(firstCallArgs[0].options.pathToSwaggerFile).toBe(Path.resolve(__dirname, '../../src/interface/api-swagger.yaml'))
   })
 
   it('should not register Blipp if DISPLAY_ROUTES is false', async () => {

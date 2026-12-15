@@ -31,26 +31,43 @@
 
 'use strict'
 
-const Server = require('../../../src/server')
+const mockStartingProcess = jest.fn()
+jest.mock('@mojaloop/central-services-shared', () => {
+  const actual = jest.requireActual('@mojaloop/central-services-shared')
+  return { ...actual, Util: { ...actual.Util, startingProcess: mockStartingProcess } }
+})
+
+const mockServer = { initializeHandlers: jest.fn(), stop: jest.fn() }
+jest.mock('../../../src/server', () => mockServer)
+
 const { HANDLER_TYPES } = require('../../../src/constants')
 const Config = require('../../../src/lib/config')
+
+const runWithArgs = (argv) => {
+  process.argv = argv
+  jest.isolateModules(() => require('../../../src/handlers/index'))
+}
 
 describe('Handlers Index', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    jest.spyOn(Server, 'initializeHandlers').mockImplementation(() => {})
   })
 
   it('should start specified handlers in args', async () => {
-    process.argv = ['node', 'index.js', 'handlers', '--timeout']
-    require('../../../src/handlers/index')
+    runWithArgs(['node', 'index.js', 'handlers', '--timeout'])
+
+    expect(mockStartingProcess).toHaveBeenCalledTimes(1)
+    const [startFn, stopFn] = mockStartingProcess.mock.calls[0]
+    await startFn()
     const expectedLogger = { info: expect.any(Function), error: expect.any(Function) }
-    expect(Server.initializeHandlers).toHaveBeenCalledWith([HANDLER_TYPES.TIMEOUT], Config, expect.objectContaining(expectedLogger))
+    expect(mockServer.initializeHandlers).toHaveBeenCalledWith([HANDLER_TYPES.TIMEOUT], Config, expect.objectContaining(expectedLogger))
+    expect(stopFn).toBe(mockServer.stop)
   })
 
   it('should not start any handlers if none are specified', async () => {
-    process.argv = ['node', 'index.js', 'handlers']
-    require('../../../src/handlers/index')
-    expect(Server.initializeHandlers).not.toHaveBeenCalled()
+    runWithArgs(['node', 'index.js', 'handlers'])
+
+    expect(mockStartingProcess).not.toHaveBeenCalled()
+    expect(mockServer.initializeHandlers).not.toHaveBeenCalled()
   })
 })
