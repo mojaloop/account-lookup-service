@@ -42,7 +42,7 @@ describe('PutPartiesErrorService Tests -->', () => {
   })
 
   test('should cleanup oracle and forward PARTY_RESOLUTION_FAILURE error for party from external dfsp', async () => {
-    participant.validateParticipant = jest.fn().mockRejectedValue(new Error('No participant found')) // external participant
+    participant.validateParticipant = jest.fn().mockResolvedValue(null) // external participant: the ledger does not know it
     oracle.oracleRequest = jest.fn().mockResolvedValue({
       data: { partyList: [{ fspId: 'fspId' }] }
     })
