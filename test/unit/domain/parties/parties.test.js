@@ -38,6 +38,7 @@ const { Enum, Util } = require('@mojaloop/central-services-shared')
 const { MojaloopApiErrorCodes } = require('@mojaloop/sdk-standard-components').Errors
 const Logger = require('@mojaloop/central-services-logger')
 const Metrics = require('@mojaloop/central-services-metrics')
+const ErrorHandler = require('@mojaloop/central-services-error-handling')
 
 const Config = require('../../../../src/lib/config')
 const Db = require('../../../../src/lib/db')
@@ -249,6 +250,7 @@ describe('Parties Tests', () => {
         participant.validateParticipant = sandbox.stub()
           .onFirstCall().resolves({}) // source
           .onSecondCall().resolves(null) // the oracle's fspId: not in the scheme
+          .onThirdCall().resolves(null) // the ledger confirms it is missing, before the cleanup
         stubOracleHttp(externalFsp)
         const headers = fixtures.partiesCallHeadersDto({ source: uniqueSource(), destination: '' })
         const { params, method, query } = Helper.getByTypeIdRequest
@@ -264,6 +266,7 @@ describe('Parties Tests', () => {
         participant.validateParticipant = sandbox.stub()
           .onFirstCall().resolves({}) // source
           .onSecondCall().resolves(null) // destination: not in the scheme
+          .onThirdCall().resolves(null) // the ledger confirms it is missing, before the cleanup
         stubOracleHttp('localOwnerFsp')
         const headers = fixtures.partiesCallHeadersDto({ source: uniqueSource(), destination: `unknownDfsp-${Date.now()}` })
         const { params, method, query } = Helper.getByTypeIdRequest
@@ -273,6 +276,25 @@ describe('Parties Tests', () => {
         expect(oracleMethods()).toEqual([RestMethods.GET]) // the ownership read only
         expect(participant.sendErrorToParticipant.callCount).toBe(0)
         expect(participant.sendRequest.lastCall.args[1]).toBe(proxy)
+      })
+
+      it.each([
+        ['the oracle names it', '', [RestMethods.GET]], // the lookup only
+        ['the lookup names it as destination', 'localFsp', []]
+      ])('should keep the mapping of a participant when the ledger answers 500 for it and %s', async (_, destination, expectedOracleMethods) => {
+        const localFsp = 'localFsp'
+        const ledger500 = ErrorHandler.Factory.createFSPIOPError(
+          ErrorHandler.Enums.FSPIOPErrorCodes.INTERNAL_SERVER_ERROR, 'GET /participants/localFsp answered 500'
+        )
+        participant.validateParticipant = sandbox.stub().resolves({}) // source
+        participant.validateParticipant.withArgs(localFsp).rejects(ledger500)
+        stubOracleHttp(localFsp)
+        const headers = fixtures.partiesCallHeadersDto({ source: uniqueSource(), destination })
+        const { params, method, query } = Helper.getByTypeIdRequest
+
+        await partiesDomain.getPartiesByTypeAndID(headers, params, method, query, Helper.mockSpan(), proxyCache)
+
+        expect(oracleMethods()).toEqual(expectedOracleMethods) // no ownership read, and no DELETE
       })
     })
 

@@ -25,7 +25,7 @@
  --------------
  ******/
 
-const { createMockDeps, participantMock } = require('./deps')
+const { createMockDeps, createParticipantFacadeMock, participantMock } = require('./deps')
 // ↑ should be first require to mock external deps ↑
 const ErrorHandler = require('@mojaloop/central-services-error-handling')
 const BasePartiesService = require('#src/domain/parties/services/BasePartiesService')
@@ -76,15 +76,33 @@ describe('BasePartiesService Tests -->', () => {
     const { FSPIOPErrorCodes } = ErrorHandler.Enums
     const headers = fixtures.partiesCallHeadersDto({ source: 'requesterFsp' })
     const params = fixtures.partiesParamsDto()
-    const createService = (oracleRequest) => new BasePartiesService(createMockDeps({ oracle: { oracleRequest } }), { headers, params })
+    // the participant facade answers null when the ledger does not know the FSP, and throws when the ledger fails
+    const createService = (oracleRequest, validateParticipant = jest.fn().mockResolvedValue(null)) => new BasePartiesService(
+      createMockDeps({ oracle: { oracleRequest }, participant: createParticipantFacadeMock({ validateParticipant }) }),
+      { headers, params }
+    )
 
     test('should ask the oracle facade to delete the mapping only if it points to the stale FSP', async () => {
       const oracleRequest = jest.fn().mockResolvedValue({ status: 204 })
+      const validateParticipant = jest.fn().mockResolvedValue(null)
 
-      const result = await createService(oracleRequest).sendDeleteOracleRequest(headers, params, 'staleFsp')
+      const result = await createService(oracleRequest, validateParticipant).sendDeleteOracleRequest(headers, params, 'staleFsp')
 
       expect(result).toEqual({ status: 204 })
+      expect(validateParticipant).toHaveBeenCalledWith('staleFsp') // the ledger confirms the FSP is missing first
       expect(oracleRequest).toHaveBeenCalledWith(headers, 'DELETE', params, null, null, undefined, { expectedOwner: 'staleFsp' })
+    })
+
+    test.each([
+      ['the ledger knows the stale FSP as a participant', () => jest.fn().mockResolvedValue({ name: 'staleFsp' })],
+      ['the ledger fails to answer for the stale FSP (500)', () => jest.fn().mockRejectedValue(
+        ErrorHandler.Factory.createFSPIOPError(FSPIOPErrorCodes.INTERNAL_SERVER_ERROR, 'GET /participants/staleFsp answered 500')
+      )]
+    ])('should skip the cleanup, without calling the oracle, when %s', async (_, createValidateParticipant) => {
+      const oracleRequest = jest.fn()
+
+      await expect(createService(oracleRequest, createValidateParticipant()).sendDeleteOracleRequest(headers, params, 'staleFsp')).resolves.toBeNull()
+      expect(oracleRequest).not.toHaveBeenCalled()
     })
 
     test.each([

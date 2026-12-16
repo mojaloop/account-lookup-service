@@ -243,10 +243,11 @@ sequenceDiagram
 #### Oracle cleanup during party lookups
 
 `test/integration/api/partiesOracleCleanup.test.js` covers the oracle mappings the ALS deletes on its own while
-it handles a lookup. Before deleting, the ALS checks that the mapping still points to the FSP the cleanup is about, so
-a cleanup never removes the mapping of a participant of this scheme. An error callback leads to a cleanup only when it
-comes from the external FSP the mapping points to, or through the proxy mapped to that FSP, since errors raised by the
-other scheme's switch carry the switch as source. Any other error callback leaves the mapping in place:
+it handles a lookup. Before deleting, the ALS asks the ledger to confirm that the FSP the cleanup is about is not a
+participant, and skips the cleanup when the ledger fails to answer. It then checks that the mapping still points to
+that FSP, so a cleanup never removes the mapping of a participant of this scheme. An error callback leads to a cleanup
+only when it comes from the external FSP the mapping points to, or through the proxy mapped to that FSP, since errors
+raised by the other scheme's switch carry the switch as source. Any other error callback leaves the mapping in place:
 
 - the oracle points to an external DFSP that has no proxy mapping: the ALS deletes the mapping and starts
   inter-scheme discovery;

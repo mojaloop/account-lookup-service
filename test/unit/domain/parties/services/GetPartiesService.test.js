@@ -495,19 +495,20 @@ describe('GetPartiesService Tests -->', () => {
       participant.validateParticipant = jest.fn()
         .mockResolvedValueOnce(null) // external source (validateRequester)
         .mockResolvedValueOnce({}) // proxy exists (validateRequester)
-        .mockResolvedValueOnce(null) // external source (shouldValidateViaOracle)
-        .mockResolvedValueOnce({}) // local destination (shouldValidateViaOracle)
         .mockResolvedValueOnce({}) // local destination (forwardRequestToDestination)
-
+        .mockResolvedValueOnce(null) // external source, the error callback's destination
       oracle.oracleRequest = jest.fn().mockResolvedValueOnce(
         fixtures.oracleRequestResponseDto({ partyList: [] })
       )
+      proxyCache.lookupProxyByDfspId = jest.fn().mockResolvedValueOnce(PROXY_ID)
 
       const service = new GetPartiesService(deps, { headers, params })
       await service.handleRequest()
 
       expect(oracle.oracleRequest).toHaveBeenCalledTimes(1)
+      expect(oracle.oracleRequest.mock.lastCall[1]).toBe(RestMethods.GET) // the validation lookup
       expect(participant.sendErrorToParticipant).toHaveBeenCalledTimes(1)
+      expect(participant.sendErrorToParticipant.mock.lastCall[0]).toBe(PROXY_ID) // to the requester's proxy
       expect(participant.sendRequest).not.toHaveBeenCalled()
     })
 
@@ -548,14 +549,14 @@ describe('GetPartiesService Tests -->', () => {
       participant.validateParticipant = jest.fn()
         .mockResolvedValueOnce(null) // external source (validateRequester)
         .mockResolvedValueOnce({}) // proxy exists (validateRequester)
-        .mockResolvedValueOnce(null) // external source (shouldValidateViaOracle)
-        .mockResolvedValueOnce({}) // local destination (shouldValidateViaOracle)
         .mockResolvedValueOnce({}) // local destination (forwardRequestToDestination)
+        .mockResolvedValueOnce(null) // external source, the error callback's destination
       oracle.oracleRequest = jest.fn().mockResolvedValueOnce(
         fixtures.oracleRequestResponseDto({
           partyList: [{ fspId: ORACLE_DFSP_DIFFERENT }]
         })
       )
+      proxyCache.lookupProxyByDfspId = jest.fn().mockResolvedValueOnce(PROXY_ID)
 
       const service = new GetPartiesService(isoDeps, { headers, params })
       await service.handleRequest()
