@@ -19,4 +19,6 @@ reject: [
     "@mojaloop/database-lib",
     # TODO: 9.0.0 (2026-11-30) adds ioredis 6 support and requires Node 20+. The unit tests' Redis mock (test/unit/mocks.js) extends it; upgrade in a maintenance PR once the unit suite passes on it, then remove this entry.
     "ioredis-mock",
+    # TODO: 8.0.0 (2026-12-16) takes its configuration from the config file only and rejects other CLI flags. CircleCI's Vulnerability check (mojaloop/build orb) runs `npm run audit:check -- -o json`, which 8.x refuses. Upgrade once the orb's job stops passing CLI flags, then remove this entry.
+    "audit-ci",
   ]
