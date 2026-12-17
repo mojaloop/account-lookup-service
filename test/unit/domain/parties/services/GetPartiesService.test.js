@@ -36,6 +36,7 @@ const {
   participantMock // deprecated!  use createParticipantFacadeMock instead
 } = require('./deps')
 // ↑ should be first require to mock external deps ↑
+const ErrorHandler = require('@mojaloop/central-services-error-handling')
 const { GetPartiesService } = require('#src/domain/parties/services/index')
 const { API_TYPES, ERROR_MESSAGES } = require('#src/constants')
 const fixtures = require('#test/fixtures/index')
@@ -76,16 +77,40 @@ describe('GetPartiesService Tests -->', () => {
       await service.forwardRequestToDestination()
 
       expect(oracleMock.oracleRequest.mock.calls.length).toBe(1)
-      const [sentHeaders, method, sentParams] = oracleMock.oracleRequest.mock.lastCall
+      const [sentHeaders, method, sentParams, , , , options] = oracleMock.oracleRequest.mock.lastCall
       expect(method).toBe(RestMethods.DELETE)
       expect(sentHeaders).toEqual(headers)
       expect(sentParams).toEqual(params)
+      expect(options).toEqual({ expectedOwner: destination }) // only a mapping to this destination is deleted
 
       expect(service.triggerInterSchemeDiscoveryFlow.mock.calls.length).toBe(1)
       expect(service.triggerInterSchemeDiscoveryFlow.mock.lastCall[0]).toEqual({
         ...headers,
         [Headers.FSPIOP.DESTINATION]: undefined
       })
+    })
+
+    test('should keep a mapping that does not point to the unknown destination, and still trigger interScheme discovery', async () => {
+      participantMock.validateParticipant = jest.fn().mockResolvedValueOnce(null)
+      const proxyCache = createProxyCacheMock({
+        lookupProxyByDfspId: jest.fn().mockResolvedValueOnce(null)
+      })
+      const oracle = createOracleFacadeMock()
+      oracle.oracleRequest = jest.fn().mockRejectedValueOnce(ErrorHandler.Factory.createFSPIOPError(
+        ErrorHandler.Enums.FSPIOPErrorCodes.DELETE_PARTY_INFO_ERROR,
+        'The party MSISDN:123 does not belong to unknownDfsp'
+      ))
+      const deps = createMockDeps({ proxyCache, oracle })
+
+      const headers = fixtures.partiesCallHeadersDto({ destination: 'unknownDfsp', proxy: 'proxy' })
+      const params = fixtures.partiesParamsDto()
+      const service = new GetPartiesService(deps, { headers, params })
+      service.triggerInterSchemeDiscoveryFlow = jest.fn()
+
+      await service.forwardRequestToDestination()
+
+      expect(oracle.oracleRequest).toHaveBeenCalledTimes(1)
+      expect(service.triggerInterSchemeDiscoveryFlow).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -122,6 +147,7 @@ describe('GetPartiesService Tests -->', () => {
       await service.handleRequest()
       expect(oracleMock.oracleRequest).toHaveBeenCalledTimes(2) // GET + DELETE
       expect(oracleMock.oracleRequest.mock.lastCall[1]).toBe(RestMethods.DELETE)
+      expect(oracleMock.oracleRequest.mock.lastCall[6]).toEqual({ expectedOwner: EXTERNAL_DFSP_ID })
       expect(service.triggerInterSchemeDiscoveryFlow).toHaveBeenCalledWith(headers)
     })
 
@@ -469,19 +495,20 @@ describe('GetPartiesService Tests -->', () => {
       participant.validateParticipant = jest.fn()
         .mockResolvedValueOnce(null) // external source (validateRequester)
         .mockResolvedValueOnce({}) // proxy exists (validateRequester)
-        .mockResolvedValueOnce(null) // external source (shouldValidateViaOracle)
-        .mockResolvedValueOnce({}) // local destination (shouldValidateViaOracle)
         .mockResolvedValueOnce({}) // local destination (forwardRequestToDestination)
-
+        .mockResolvedValueOnce(null) // external source, the error callback's destination
       oracle.oracleRequest = jest.fn().mockResolvedValueOnce(
         fixtures.oracleRequestResponseDto({ partyList: [] })
       )
+      proxyCache.lookupProxyByDfspId = jest.fn().mockResolvedValueOnce(PROXY_ID)
 
       const service = new GetPartiesService(deps, { headers, params })
       await service.handleRequest()
 
       expect(oracle.oracleRequest).toHaveBeenCalledTimes(1)
+      expect(oracle.oracleRequest.mock.lastCall[1]).toBe(RestMethods.GET) // the validation lookup
       expect(participant.sendErrorToParticipant).toHaveBeenCalledTimes(1)
+      expect(participant.sendErrorToParticipant.mock.lastCall[0]).toBe(PROXY_ID) // to the requester's proxy
       expect(participant.sendRequest).not.toHaveBeenCalled()
     })
 
@@ -522,14 +549,14 @@ describe('GetPartiesService Tests -->', () => {
       participant.validateParticipant = jest.fn()
         .mockResolvedValueOnce(null) // external source (validateRequester)
         .mockResolvedValueOnce({}) // proxy exists (validateRequester)
-        .mockResolvedValueOnce(null) // external source (shouldValidateViaOracle)
-        .mockResolvedValueOnce({}) // local destination (shouldValidateViaOracle)
         .mockResolvedValueOnce({}) // local destination (forwardRequestToDestination)
+        .mockResolvedValueOnce(null) // external source, the error callback's destination
       oracle.oracleRequest = jest.fn().mockResolvedValueOnce(
         fixtures.oracleRequestResponseDto({
           partyList: [{ fspId: ORACLE_DFSP_DIFFERENT }]
         })
       )
+      proxyCache.lookupProxyByDfspId = jest.fn().mockResolvedValueOnce(PROXY_ID)
 
       const service = new GetPartiesService(isoDeps, { headers, params })
       await service.handleRequest()

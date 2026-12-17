@@ -98,7 +98,8 @@ class GetPartiesService extends BasePartiesService {
 
       if (!proxyId) {
         log.warn('destination participant is not in scheme, and no dfsp-to-proxy mapping', { destination })
-        await super.sendDeleteOracleRequest(headers, params)
+        // only a mapping that still points to this unreachable destination is deleted
+        await super.sendDeleteOracleRequest(headers, params, destination)
         await this.triggerInterSchemeDiscoveryFlow(GetPartiesService.headersWithoutDestination(headers))
         return
       }
@@ -207,7 +208,7 @@ class GetPartiesService extends BasePartiesService {
       const proxyName = await this.deps.proxyCache.lookupProxyByDfspId(fspId)
       if (!proxyName) {
         this.log.warn('no proxyMapping for external DFSP!  Deleting reference in oracle...', { fspId })
-        await super.sendDeleteOracleRequest(headers, params)
+        await super.sendDeleteOracleRequest(headers, params, fspId)
         // todo: check if it won't delete all parties
         return false
       }

@@ -33,6 +33,13 @@ const { ERROR_MESSAGES } = require('../../../constants')
 
 const { FspEndpointTypes, FspEndpointTemplates } = Enum.EndPoints
 const { Headers, RestMethods, HeaderResources } = Enum.Http
+const { FSPIOPErrorCodes } = ErrorHandler.Enums
+
+// errors of the oracle facade's ownership check that mean "nothing to clean up"
+const SKIPPED_ORACLE_CLEANUP_ERROR_CODES = new Set([
+  FSPIOPErrorCodes.DELETE_PARTY_INFO_ERROR.code, // the mapping is gone, or points to another FSP
+  FSPIOPErrorCodes.PARTY_NOT_FOUND.code // the oracle did not answer the ownership read with 200
+])
 
 /**
  * @typedef {Object} PartiesDeps
@@ -187,11 +194,48 @@ class BasePartiesService {
     return partyList
   }
 
-  async sendDeleteOracleRequest (headers, params) {
+  /**
+   * Deletes the party's oracle mapping that points to an FSP the ALS can no longer reach.
+   * The ledger must first confirm that this FSP is not a participant. Then the oracle facade checks that the mapping
+   * still belongs to that FSP, whatever DELETE_PARTICIPANT_VALIDATION_ENABLED says, so the cleanup never deletes
+   * another FSP's mapping.
+   *
+   * @param {object} headers - headers of the request being processed
+   * @param {object} params - uri parameters of the request being processed
+   * @param {string} staleFspId - the unreachable FSP the mapping is expected to point to
+   * @returns {Promise<object|null>} the oracle response, or null when the cleanup is skipped: the ledger does not
+   *   confirm that the FSP is missing, or the mapping is gone or owned by another FSP
+   */
+  async sendDeleteOracleRequest (headers, params, staleFspId) {
+    if (!await this.#isConfirmedMissingFromScheme(staleFspId)) return null
+
     this.stepInProgress('sendDeleteOracleRequest')
-    const result = await this.deps.oracle.oracleRequest(headers, RestMethods.DELETE, params, null, null)
-    this.log.verbose('sendDeleteOracleRequest is done', { params })
-    return result
+    try {
+      const result = await this.deps.oracle.oracleRequest(headers, RestMethods.DELETE, params, null, null, undefined, { expectedOwner: staleFspId })
+      this.log.verbose('sendDeleteOracleRequest is done', { params, staleFspId })
+      return result
+    } catch (err) {
+      if (!SKIPPED_ORACLE_CLEANUP_ERROR_CODES.has(err?.apiErrorCode?.code)) throw err
+      this.log.warn('oracle mapping is not deleted: it is gone, or it does not point to the stale FSP', { params, staleFspId })
+      return null
+    }
+  }
+
+  /**
+   * validateParticipant() returns null on any error, so a ledger failure looks like a missing FSP there. The
+   * participant facade returns null only when the ledger answers that the FSP does not exist, and throws on any
+   * other failure, such as a 5xx or a timeout: then the cleanup is skipped.
+   */
+  async #isConfirmedMissingFromScheme (fspId) {
+    this.stepInProgress('#isConfirmedMissingFromScheme')
+    try {
+      const participant = await this.deps.participant.validateParticipant(fspId)
+      if (!participant) return true
+      this.log.warn('oracle mapping is not deleted: the FSP it points to is a participant', { fspId })
+    } catch (err) {
+      this.log.warn('oracle mapping is not deleted: the ledger did not confirm that the FSP it points to is missing', { fspId, err })
+    }
+    return false
   }
 
   async removeProxyGetPartiesTimeoutCache (alsReq) {

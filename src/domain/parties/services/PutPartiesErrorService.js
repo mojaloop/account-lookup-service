@@ -41,10 +41,10 @@ class PutPartiesErrorService extends BasePartiesService {
           return
         }
       } else {
-        const isExternal = await this.#isPartyFromExternalDfsp()
-        if (isExternal) {
-          this.log.info('need to cleanup oracle coz party is from external DFSP')
-          await this.cleanupOracle()
+        const externalFspId = await this.#findExternalPartyFspId()
+        if (externalFspId && await this.#isCallbackFromPartyFsp(externalFspId)) {
+          this.log.info('need to cleanup oracle coz party is from external DFSP', { externalFspId })
+          await this.cleanupOracle(externalFspId)
           await this.removeProxyGetPartiesTimeoutCache(alsReq)
         }
       }
@@ -55,12 +55,12 @@ class PutPartiesErrorService extends BasePartiesService {
     this.log.info('handleRequest is done')
   }
 
-  async cleanupOracle () {
+  async cleanupOracle (externalFspId) {
     this.stepInProgress('cleanupOracle')
     const { headers, params, payload } = this.inputs
-    this.log.info('cleanupOracle due to error callback...', { payload })
+    this.log.info('cleanupOracle due to error callback...', { payload, externalFspId })
     const swappedHeaders = this.deps.partiesUtils.swapSourceDestinationHeaders(headers)
-    await super.sendDeleteOracleRequest(swappedHeaders, params)
+    await super.sendDeleteOracleRequest(swappedHeaders, params, externalFspId)
   }
 
   async checkLastProxyCallback (alsReq) {
@@ -77,18 +77,38 @@ class PutPartiesErrorService extends BasePartiesService {
     return super.sendErrorCallback({ errorInfo, headers, params })
   }
 
-  async #isPartyFromExternalDfsp () {
-    this.stepInProgress('#isPartyFromExternalDfsp')
+  /** @returns {Promise<string|null>} the fspId the party's oracle mapping points to, if that FSP is not in the scheme */
+  async #findExternalPartyFspId () {
+    this.stepInProgress('#findExternalPartyFspId')
     const partyList = await super.sendOracleDiscoveryRequest()
     if (!partyList.length) {
       this.log.verbose('oracle returns empty partyList')
-      return false
+      return null
     }
     // think, if we have several parties from oracle
-    const isExternal = !(await this.validateParticipant(partyList[0].fspId))
-    this.log.verbose('#isPartyFromExternalDfsp is done:', { isExternal, partyList })
+    const { fspId } = partyList[0]
+    const isExternal = !(await this.validateParticipant(fspId))
+    this.log.verbose('#findExternalPartyFspId is done:', { isExternal, partyList })
 
-    return isExternal
+    return isExternal ? fspId : null
+  }
+
+  /**
+   * An error callback speaks for the external FSP of the party's mapping only when that FSP sent it, or when it came
+   * through the proxy mapped to that FSP: errors raised by the other scheme's switch carry the switch as source.
+   * Otherwise an unrelated FSP could have the mapping deleted.
+   */
+  async #isCallbackFromPartyFsp (partyFspId) {
+    this.stepInProgress('#isCallbackFromPartyFsp')
+    const { source, proxy } = this.state
+    if (source === partyFspId) return true
+
+    const partyFspProxy = await this.deps.proxyCache.lookupProxyByDfspId(partyFspId)
+    const isFromPartyFspProxy = !!partyFspProxy && partyFspProxy === proxy
+    if (!isFromPartyFspProxy) {
+      this.log.warn('error callback is neither from the FSP of the party mapping nor through its proxy, no oracle cleanup', { source, proxy, partyFspId, partyFspProxy })
+    }
+    return isFromPartyFspProxy
   }
 }
 

@@ -42,7 +42,7 @@ describe('PutPartiesErrorService Tests -->', () => {
   })
 
   test('should cleanup oracle and forward PARTY_RESOLUTION_FAILURE error for party from external dfsp', async () => {
-    participant.validateParticipant = jest.fn().mockRejectedValue(new Error('No participant found')) // external participant
+    participant.validateParticipant = jest.fn().mockResolvedValue(null) // external participant: the ledger does not know it
     oracle.oracleRequest = jest.fn().mockResolvedValue({
       data: { partyList: [{ fspId: 'fspId' }] }
     })
@@ -51,7 +51,8 @@ describe('PutPartiesErrorService Tests -->', () => {
     const deps = createMockDeps({ oracle, participant })
     deps.proxyCache.lookupProxyByDfspId = jest.fn().mockResolvedValue(proxyDest)
 
-    const headers = fixtures.partiesCallHeadersDto({ destination, proxy: 'proxyA' })
+    // the error callback comes from the external DFSP the party's mapping points to
+    const headers = fixtures.partiesCallHeadersDto({ source: 'fspId', destination, proxy: 'proxyA' })
     const params = fixtures.partiesParamsDto()
     const data = { test: true }
     const dataUri = fixtures.dataUriDto(data)
@@ -61,12 +62,53 @@ describe('PutPartiesErrorService Tests -->', () => {
 
     expect(oracle.oracleRequest).toHaveBeenCalledTimes(2)
     expect(oracle.oracleRequest.mock.lastCall[1]).toBe(RestMethods.DELETE)
+    expect(oracle.oracleRequest.mock.lastCall[6]).toEqual({ expectedOwner: 'fspId' }) // the external DFSP the oracle named
     expect(participant.sendErrorToParticipant).toHaveBeenCalledTimes(1)
 
     const [sentTo, , payload, cbHeaders] = participant.sendErrorToParticipant.mock.lastCall
     expect(sentTo).toBe(proxyDest)
     expect(cbHeaders[Headers.FSPIOP.DESTINATION]).toBe(destination)
     expect(payload).toBe(JSON.stringify(data))
+  })
+
+  describe('error callback about a party of an external dfsp, outside an inter-scheme discovery', () => {
+    const OWNER = 'ownerFsp' // the external DFSP the party's mapping points to
+    const destination = 'requesterFsp'
+
+    const handleErrorCallback = async ({ source, proxy, proxyByDfspId }) => {
+      // the requester is in the scheme, the mapping's DFSP is not
+      participant.validateParticipant = jest.fn(async fspId => (fspId === OWNER ? null : { name: fspId }))
+      oracle.oracleRequest = jest.fn().mockResolvedValue({ data: { partyList: [{ fspId: OWNER }] } })
+      const deps = createMockDeps({ oracle, participant })
+      deps.proxyCache.lookupProxyByDfspId = jest.fn(async dfspId => proxyByDfspId[dfspId] ?? null)
+
+      const headers = fixtures.partiesCallHeadersDto({ source, destination, proxy })
+      const service = new PutPartiesErrorService(deps, { headers, params: fixtures.partiesParamsDto(), dataUri: fixtures.dataUriDto() })
+      await service.handleRequest()
+      return deps
+    }
+
+    test('should cleanup oracle when the error comes through the proxy mapped to the external dfsp (from its switch)', async () => {
+      const deps = await handleErrorCallback({ source: 'otherSchemeHub', proxy: 'proxyB', proxyByDfspId: { [OWNER]: 'proxyB' } })
+
+      expect(oracle.oracleRequest).toHaveBeenCalledTimes(2)
+      expect(oracle.oracleRequest.mock.lastCall[1]).toBe(RestMethods.DELETE)
+      expect(oracle.oracleRequest.mock.lastCall[6]).toEqual({ expectedOwner: OWNER })
+      expect(deps.proxyCache.removeProxyGetPartiesTimeout).toHaveBeenCalledTimes(1)
+      expect(participant.sendErrorToParticipant).toHaveBeenCalledTimes(1)
+    })
+
+    test.each([
+      ['mapped to another proxy', { [OWNER]: 'proxyB' }],
+      ['not mapped to any proxy', {}]
+    ])('should NOT cleanup oracle when an unrelated FSP sends the error, the external dfsp being %s', async (_, proxyByDfspId) => {
+      const deps = await handleErrorCallback({ source: 'unrelatedFsp', proxy: 'proxyU', proxyByDfspId })
+
+      expect(oracle.oracleRequest).toHaveBeenCalledTimes(1) // the lookup of the mapping only
+      expect(oracle.oracleRequest.mock.lastCall[1]).toBe(RestMethods.GET)
+      expect(deps.proxyCache.removeProxyGetPartiesTimeout).not.toHaveBeenCalled()
+      expect(participant.sendErrorToParticipant).toHaveBeenCalledTimes(1) // the error is still forwarded
+    })
   })
 
   test('should NOT cleanup oracle if destination is local', async () => {
