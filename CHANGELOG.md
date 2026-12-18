@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [17.16.13](https://github.com/mojaloop/account-lookup-service/compare/v17.16.12...v17.16.13) (2026-12-18)
+
+
+### Bug Fixes
+
+* **participants:** delete a SubId mapping through the oracle's SubId route ([#672](https://github.com/mojaloop/account-lookup-service/issues/672)) ([336f81c](https://github.com/mojaloop/account-lookup-service/commit/336f81c18ebe509c55130124c4cb9b895e3cf23c))
+
+
+### Chore
+
+* **sbom:** update sbom [skip ci] ([4c40da5](https://github.com/mojaloop/account-lookup-service/commit/4c40da52b5bcfd524793ba3d2a5acadadcc7fbec))
+
 ### [17.16.12](https://github.com/mojaloop/account-lookup-service/compare/v17.16.11...v17.16.12) (2026-12-17)
 
 
