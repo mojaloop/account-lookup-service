@@ -21,4 +21,6 @@ reject: [
     "ioredis-mock",
     # TODO: 8.0.0 (2026-12-16) takes its configuration from the config file only and rejects other CLI flags. CircleCI's Vulnerability check (mojaloop/build orb) runs `npm run audit:check -- -o json`, which 8.x refuses. Upgrade once the orb's job stops passing CLI flags, then remove this entry.
     "audit-ci",
+    # TODO: 5.0.0 (2026-12-16) drops Node 18, 20 and 23, deprecates the positional constructor and removes child_process. The ALS only uses CronJob.from in src/handlers/TimeoutHandler.js, on Node 24, so it should work; upgrade in a maintenance PR once the timeout handler's tests pass on it, then remove this entry.
+    "cron",
   ]

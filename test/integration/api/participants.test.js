@@ -64,12 +64,19 @@ const updateParty = ({ source, partyId, subId, fspId }) => {
   })
 }
 
+const deleteParty = ({ source, partyId, subId }) => alsClient.sendRequest({
+  method: 'DELETE',
+  url: participantsPath(partyId, subId),
+  headers: fixtures.participantsCallHeadersDto({ source, destination: '' })
+})
+
 const isCallbackTo = (fspId, path, method = 'PUT') => entry =>
   entry.method === method && entry.path === path && entry.headers[Headers.FSPIOP.DESTINATION] === fspId
 
 const oracleOwners = async partyId => (await proxyClient.getOracleRecords())
   .filter(record => record.type === PARTY_ID_TYPE && record.id === partyId)
   .map(({ subId, fspId }) => ({ subId, fspId }))
+  .sort((a, b) => a.subId.localeCompare(b.subId))
 
 const oracleCalls = (history, partyId) => history
   .filter(entry => entry.path === `/oracle${participantsPath(partyId)}`)
@@ -160,5 +167,18 @@ describe('Participant mapping ownership -->', () => {
     const history = await proxyClient.waitForHistoryEntry(isCallbackTo(DFSP_A, errorPath))
     expect(history.find(isCallbackTo(DFSP_A, errorPath)).body.errorInformation.errorCode).toBe('3003')
     expect(await oracleOwners(partyId)).toEqual([{ subId, fspId: DFSP_B }])
+  })
+
+  test('should delete only the SubId mapping its owner deletes, not the mapping without SubId', async () => {
+    const partyId = newPartyId()
+    const subId = 'S1'
+    await registerPartyAndWait({ source: DFSP_B, partyId })
+    await registerPartyAndWait({ source: DFSP_B, partyId, subId })
+    expect(await oracleOwners(partyId)).toEqual([{ subId: '', fspId: DFSP_B }, { subId, fspId: DFSP_B }])
+
+    await deleteParty({ source: DFSP_B, partyId, subId })
+
+    await proxyClient.waitForHistoryEntry(isCallbackTo(DFSP_B, participantsPath(partyId, subId)))
+    expect(await oracleOwners(partyId)).toEqual([{ subId: '', fspId: DFSP_B }])
   })
 })

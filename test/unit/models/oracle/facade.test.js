@@ -764,6 +764,71 @@ describe('Oracle Facade', () => {
     })
   })
 
+  describe('oracleRequest DELETE scope (base record or SubId record)', () => {
+    const { GET, DELETE } = Enums.Http.RestMethods
+    const OK = Enums.Http.ReturnCodes.OK.CODE
+    const DELETE_PARTY_INFO_ERROR = { apiErrorCode: { code: FSPIOPErrorCodes.DELETE_PARTY_INFO_ERROR.code } }
+    const headers = Object.freeze({ [Enums.Http.Headers.FSPIOP.SOURCE]: 'fsp1' })
+    const partyUrl = 'http://oracle.local/participants/MSISDN/123456'
+    let originalFlag
+
+    const stubOracle = (partyList) => {
+      request.sendRequest = sandbox.stub().callsFake(async ({ method }) => (method === GET
+        ? { status: OK, data: { partyList } }
+        : { status: 204, data: '' }))
+    }
+    const sentCalls = () => request.sendRequest.getCalls().map(({ args: [{ method, url }] }) => [method, url])
+
+    beforeEach(() => {
+      originalFlag = Config.DELETE_PARTICIPANT_VALIDATION_ENABLED
+      Config.DELETE_PARTICIPANT_VALIDATION_ENABLED = true
+      sandbox.stub(oracleEndpointCached, 'getOracleEndpointByType').resolves([{ value: 'http://oracle.local' }])
+    })
+
+    afterEach(() => {
+      Config.DELETE_PARTICIPANT_VALIDATION_ENABLED = originalFlag
+    })
+
+    it('checks and deletes the SubId record through the oracle\'s /{SubId} route', async () => {
+      stubOracle([{ fspId: 'fsp1', partySubIdOrType: 'S1' }])
+
+      await OracleFacade.oracleRequest(headers, DELETE, { Type: 'MSISDN', ID: '123456', SubId: 'S1' }, null, null)
+
+      expect(sentCalls()).toEqual([
+        [GET, `${partyUrl}?partySubIdOrType=S1`],
+        [DELETE, `${partyUrl}/S1`]
+      ])
+    })
+
+    it('URL-encodes the SubId in the DELETE path', async () => {
+      stubOracle([{ fspId: 'fsp1', partySubIdOrType: 'S1#x' }])
+
+      await OracleFacade.oracleRequest(headers, DELETE, { Type: 'MSISDN', ID: '123456', SubId: 'S1#x' }, null, null)
+
+      expect(sentCalls()[1]).toEqual([DELETE, `${partyUrl}/S1%23x`])
+    })
+
+    it.each([
+      ['another FSP owns that SubId record', [{ fspId: 'fsp2', partySubIdOrType: 'S1' }]],
+      ['the oracle returns only the base record', [{ fspId: 'fsp1' }]],
+      ['the oracle returns a record for another SubId', [{ fspId: 'fsp1', partySubIdOrType: 'S2' }]]
+    ])('keeps a SubId record when %s', async (_, partyList) => {
+      stubOracle(partyList)
+
+      await expect(OracleFacade.oracleRequest(headers, DELETE, { Type: 'MSISDN', ID: '123456', SubId: 'S1' }, null, null))
+        .rejects.toMatchObject(DELETE_PARTY_INFO_ERROR)
+      expect(sentCalls().map(([method]) => method)).toEqual([GET])
+    })
+
+    it('checks the base record of a DELETE without SubId, and keeps it when the party only has SubId records', async () => {
+      stubOracle([{ fspId: 'fsp1', partySubIdOrType: 'S1' }])
+
+      await expect(OracleFacade.oracleRequest(headers, DELETE, { Type: 'MSISDN', ID: '123456' }, null, null))
+        .rejects.toMatchObject(DELETE_PARTY_INFO_ERROR)
+      expect(sentCalls()).toEqual([[GET, partyUrl]])
+    })
+  })
+
   describe('oracleBatchRequest', () => {
     it('sends a batch without a currency', async () => {
       // Arrange
