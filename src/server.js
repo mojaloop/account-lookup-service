@@ -45,8 +45,31 @@ const OracleEndpointCache = require('./models/oracle/oracleEndpointCached')
 const oracleGetCached = require('./models/oracle/oracleGetCached')
 const Handlers = require('./handlers/register')
 
+const StopPhases = Object.freeze({
+  SERVERS: 0,
+  HANDLERS: 1,
+  CLIENTS: 2,
+  DATABASE: 3
+})
+
+const closers = []
+const onStop = (phase, close) => closers.push({ phase, close })
+
+const stop = async () => {
+  const failures = []
+  for (const { close } of closers.splice(0).sort((a, b) => a.phase - b.phase)) {
+    try {
+      await close()
+    } catch (err) {
+      failures.push(err)
+    }
+  }
+  if (failures.length) throw new AggregateError(failures, 'stop failed')
+}
+
 const connectDatabase = async (dbConfig) => {
   await Db.connect(dbConfig)
+  onStop(StopPhases.DATABASE, () => Db.disconnect())
   logger.info('Database connected')
 }
 
@@ -70,6 +93,7 @@ const createConnectedProxyCache = async (proxyCacheConfig) => {
     proxyCacheConfig.proxyConfig
   )
   const connStatus = await proxyCache.connect()
+  onStop(StopPhases.CLIENTS, () => proxyCache.disconnect())
   logger.info('proxyCache connected', { connStatus, proxyCacheConfig })
   return proxyCache
 }
@@ -112,6 +136,7 @@ const createServer = async (port, api, routes, isAdmin, proxyCacheConfig) => {
 
   // TODO: follow instructions https://github.com/anttiviljami/openapi-backend/blob/master/DOCS.md#postresponsehandler-handler
   await server.start()
+  onStop(StopPhases.SERVERS, () => server.stop())
 
   Logger.isInfoEnabled && Logger.info(`${name}${isAdmin ? '-admin' : ''}@${version} is running on port ${server.info.port}...`)
   return server
@@ -127,7 +152,6 @@ const initializeApi = async (appConfig) => {
     INSTRUMENTATION_METRICS_CONFIG,
     CENTRAL_SHARED_ENDPOINT_CACHE_CONFIG,
     CENTRAL_SHARED_PARTICIPANT_CACHE_CONFIG,
-    DATABASE,
     API_PORT,
     PROXY_CACHE_CONFIG
   } = appConfig
@@ -138,7 +162,6 @@ const initializeApi = async (appConfig) => {
     }
     initializeInstrumentation(INSTRUMENTATION_METRICS_CONFIG)
   }
-  await connectDatabase(DATABASE)
   const api = await initOpenApiBackend({ isAdmin: false })
 
   await Promise.all([
@@ -158,7 +181,6 @@ const initializeAdmin = async (appConfig) => {
   const {
     INSTRUMENTATION_METRICS_DISABLED,
     INSTRUMENTATION_METRICS_CONFIG,
-    DATABASE,
     RUN_MIGRATIONS,
     ADMIN_PORT,
     PROXY_CACHE_CONFIG
@@ -167,7 +189,6 @@ const initializeAdmin = async (appConfig) => {
   if (!INSTRUMENTATION_METRICS_DISABLED) {
     initializeInstrumentation(INSTRUMENTATION_METRICS_CONFIG)
   }
-  await connectDatabase(DATABASE)
   RUN_MIGRATIONS && await migrate()
   const api = await initOpenApiBackend({ isAdmin: true })
 
@@ -179,14 +200,25 @@ const initializeAdmin = async (appConfig) => {
   return createServer(ADMIN_PORT, api, Routes.AdminRoutes(api), true, PROXY_CACHE_CONFIG)
 }
 
+const startServers = async (appConfig, { api = false, admin = false }) => {
+  await connectDatabase(appConfig.DATABASE)
+  const servers = []
+  if (admin) servers.push(await initializeAdmin(appConfig))
+  if (api) servers.push(await initializeApi(appConfig))
+  return servers
+}
+
 const initializeHandlers = async (handlers, appConfig, logger) => {
   const proxyCache = await createConnectedProxyCache(appConfig.PROXY_CACHE_CONFIG)
   const options = { proxyCache, logger, batchSize: appConfig.HANDLERS_TIMEOUT_BATCH_SIZE }
   await Handlers.registerHandlers(handlers, options)
+  onStop(StopPhases.HANDLERS, () => Handlers.stopAllHandlers(options))
 }
 
 module.exports = {
+  startServers,
   initializeApi,
   initializeAdmin,
-  initializeHandlers
+  initializeHandlers,
+  stop
 }
