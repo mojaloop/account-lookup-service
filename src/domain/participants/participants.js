@@ -22,6 +22,7 @@
  - Steven Oderayi <steven.oderayi@modusbox.com>
  - Juan Correa <juan.correa@modusbox.com>
  - Yong Zhuo Yu <yongzhuoyu@gmail.com>
+ - Kanaiya Thacker <24607759+kanaiyathacker1980@users.noreply.github.com> [Assisted by Claude Opus 5.6]
 
  --------------
  ******/
@@ -231,7 +232,8 @@ const putParticipantsByTypeAndID = async (headers, params, method, payload) => {
       if (requesterParticipantModel) {
         step = 'oracleRequest-2'
         const response = await oracle.oracleRequest(headers, method, params, undefined, payload)
-        if (response && response.data) {
+        // sendRequest throws on a non-2xx answer, and an oracle may answer a successful PUT with an empty body
+        if (response) {
           const responsePayload = {
             partyList: [
               {

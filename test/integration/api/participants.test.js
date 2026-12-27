@@ -19,6 +19,8 @@
  * Mojaloop Foundation
  - Name Surname <name.surname@mojaloop.io>
 
+ - Kanaiya Thacker <24607759+kanaiyathacker1980@users.noreply.github.com> [Assisted by Claude Opus 5.6]
+
  --------------
  **********/
 
@@ -149,8 +151,9 @@ describe('Participant mapping ownership -->', () => {
 
     await updateParty({ source: DFSP_B, partyId, fspId: DFSP_B })
 
-    // The callback ALS sends after the oracle's empty 200 response is not asserted here
-    const history = await proxyClient.waitForHistoryEntry(entry => entry.method === 'PUT' && entry.path === `/oracle${participantsPath(partyId)}`)
+    const history = await proxyClient.waitForHistoryEntry(entry => entry.method === 'PUT' && entry.path.startsWith(participantsPath(partyId)))
+    expect(history.filter(isCallbackTo(DFSP_B, participantsPath(partyId)))).toHaveLength(1)
+    expect(history.filter(isCallbackTo(DFSP_B, `${participantsPath(partyId)}/error`))).toEqual([])
     expect(oracleCalls(history, partyId)).toEqual(['GET', 'PUT']) // the ownership read, then the update
     expect(await oracleOwners(partyId)).toEqual([{ subId: '', fspId: DFSP_B }])
   })
