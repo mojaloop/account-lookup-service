@@ -25,6 +25,8 @@
  * Crosslake
  - Lewis Daly <lewisd@crosslaketech.com>
 
+ - Kanaiya Thacker <24607759+kanaiyathacker1980@users.noreply.github.com> [Assisted by Claude Opus 5.6]
+
  --------------
  ******/
 
@@ -458,6 +460,35 @@ describe('participant Tests', () => {
       expect(firstCallArgs[0][Enums.Http.Headers.FSPIOP.DESTINATION]).toBe('fsp1')
     })
 
+    it.each([
+      ['without SubId', undefined, Enums.EndPoints.FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_PUT],
+      ['with SubId', 'subId', Enums.EndPoints.FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_SUB_ID_PUT]
+    ])('sends the success callback when the oracle answers with an empty 200, %s', async (_, SubId, expectedCallbackEndpointType) => {
+      participant.validateParticipant = sandbox.stub().resolves({})
+      oracle.oracleRequest = sandbox.stub().resolves({ status: 200, data: '' })
+      participant.sendRequest = sandbox.stub()
+      participant.sendErrorToParticipant = sandbox.stub()
+      const headers = {
+        'content-type': 'application/vnd.interoperability.participants+json;version=1.1',
+        date: '2019-05-24 08:52:19',
+        'fspiop-source': 'fsp1'
+      }
+
+      await participantsDomain.putParticipantsByTypeAndID(headers, { ID: '123456', Type: 'MSISDN', SubId }, 'put', { fspId: 'fsp1', currency: 'USD' })
+
+      expect(participant.sendErrorToParticipant.callCount).toBe(0)
+      expect(participant.sendRequest.callCount).toBe(1)
+      const [, destination, callbackEndpointType, , responsePayload] = participant.sendRequest.getCall(0).args
+      expect(destination).toBe('fsp1')
+      expect(callbackEndpointType).toBe(expectedCallbackEndpointType)
+      expect(responsePayload.partyList).toEqual([{
+        partyIdType: 'MSISDN',
+        partyIdentifier: '123456',
+        fspId: 'fsp1',
+        ...(SubId && { partySubIdOrType: SubId })
+      }])
+    })
+
     describe('ownership of the updated mapping', () => {
       const putHeaders = Object.freeze({
         'content-type': 'application/vnd.interoperability.participants+json;version=1.1',
@@ -505,11 +536,11 @@ describe('participant Tests', () => {
       })
     })
 
-    it('handles the case where `oracleRequest` returns has no response.data', async () => {
+    it('handles the case where `oracleRequest` returns no response', async () => {
       expect.hasAssertions()
       // Arrange
       participant.validateParticipant = sandbox.stub().resolves({})
-      oracle.oracleRequest = sandbox.stub().resolves({})
+      oracle.oracleRequest = sandbox.stub().resolves(undefined)
       participant.sendErrorToParticipant = sandbox.stub()
       const headers = {
         accept: 'application/vnd.interoperability.participants+json;version=1',
@@ -537,11 +568,11 @@ describe('participant Tests', () => {
       expect(firstCallArgs[0]).toBe('fsp1')
     })
 
-    it('handles the case where SubId is supplied but `oracleRequest` returns has no response.data', async () => {
+    it('handles the case where SubId is supplied but `oracleRequest` returns no response', async () => {
       expect.hasAssertions()
       // Arrange
       participant.validateParticipant = sandbox.stub().resolves({})
-      oracle.oracleRequest = sandbox.stub().resolves({})
+      oracle.oracleRequest = sandbox.stub().resolves(undefined)
       participant.sendErrorToParticipant = sandbox.stub()
       const expectedErrorCallbackEndpointType = Enums.EndPoints.FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_SUB_ID_PUT_ERROR
       const headers = {
