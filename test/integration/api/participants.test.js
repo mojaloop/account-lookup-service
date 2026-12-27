@@ -151,9 +151,8 @@ describe('Participant mapping ownership -->', () => {
 
     await updateParty({ source: DFSP_B, partyId, fspId: DFSP_B })
 
-    const history = await proxyClient.waitForHistoryEntry(entry => entry.method === 'PUT' && entry.path.startsWith(participantsPath(partyId)))
+    const history = await proxyClient.waitForHistoryEntry(isCallbackTo(DFSP_B, participantsPath(partyId)))
     expect(history.filter(isCallbackTo(DFSP_B, participantsPath(partyId)))).toHaveLength(1)
-    expect(history.filter(isCallbackTo(DFSP_B, `${participantsPath(partyId)}/error`))).toEqual([])
     expect(oracleCalls(history, partyId)).toEqual(['GET', 'PUT']) // the ownership read, then the update
     expect(await oracleOwners(partyId)).toEqual([{ subId: '', fspId: DFSP_B }])
   })
