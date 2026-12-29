@@ -66,7 +66,27 @@ describe('Plugin Tests', () => {
     // Assert
     expect(server.register.callCount).toBe(11)
     const firstCallArgs = server.register.getCall(1).args
-    expect(firstCallArgs[0].options.document.info.title.includes('Open API for FSP Interoperability (FSPIOP) (Implementation Friendly Version)')).toBe(true)
+    expect(firstCallArgs[0].options.pathToSwaggerFile).toBe(Path.resolve(__dirname, '../../src/interface/api-swagger.yaml'))
+  })
+
+  it('should serve the admin API definition on the admin server', async () => {
+    // Arrange
+    const server = {
+      register: sandbox.spy(),
+      ext: sandbox.spy(),
+      info: {
+        port: '8001'
+      }
+    }
+    const adminDefinition = Path.resolve(__dirname, '../../src/interface/admin-swagger.yaml')
+    const api = await OpenapiBackend.initialise(adminDefinition, Handlers.AdminHandlers)
+
+    // Act
+    await registerPlugins(server, api, true)
+
+    // Assert
+    const docsPluginArgs = server.register.getCall(1).args
+    expect(docsPluginArgs[0].options.pathToSwaggerFile).toBe(adminDefinition)
   })
 
   it('should not register Blipp if DISPLAY_ROUTES is false', async () => {
