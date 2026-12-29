@@ -507,11 +507,46 @@ describe('participant Tests', () => {
       })
     })
 
-    it('handles the case where `oracleRequest` returns has no response.data', async () => {
+    it.each([
+      ['200', { ID: '123456', Type: 'MSISDN' }, Enums.EndPoints.FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_PUT],
+      ['200', { ID: '123456', Type: 'MSISDN', SubId: 'subId' }, Enums.EndPoints.FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_SUB_ID_PUT],
+      ['204', { ID: '123456', Type: 'MSISDN' }, Enums.EndPoints.FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_PUT],
+      ['204', { ID: '123456', Type: 'MSISDN', SubId: 'subId' }, Enums.EndPoints.FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_SUB_ID_PUT]
+    ])('confirms the update when the oracle answers with an empty %s, params: %j', async (status, params, callbackEndpointType) => {
+      participant.validateParticipant = sandbox.stub().resolves({})
+      oracle.oracleRequest = sandbox.stub().resolves({ status: Number(status), data: '' }) // axios gives '' for an empty body
+      participant.sendRequest = sandbox.stub().resolves()
+      participant.sendErrorToParticipant = sandbox.stub().resolves()
+      const headers = {
+        'content-type': 'application/vnd.interoperability.participants+json;version=1.1',
+        date: '2019-05-24 08:52:19',
+        'fspiop-source': 'fsp1'
+      }
+
+      await participantsDomain.putParticipantsByTypeAndID(headers, params, 'put', { fspId: 'fsp1', currency: 'USD' })
+
+      expect(participant.sendErrorToParticipant.callCount).toBe(0)
+      expect(participant.sendRequest.callCount).toBe(1)
+      const [, sendTo, endpointType, , payload] = participant.sendRequest.getCall(0).args
+      expect(sendTo).toBe('fsp1')
+      expect(endpointType).toBe(callbackEndpointType)
+      expect(payload).toEqual({
+        partyList: [{
+          partyIdType: 'MSISDN',
+          partyIdentifier: '123456',
+          fspId: 'fsp1',
+          ...(params.SubId && { partySubIdOrType: params.SubId })
+        }],
+        currency: 'USD'
+      })
+    })
+
+    it('sends an error callback when `oracleRequest` returns no response', async () => {
       expect.hasAssertions()
       // Arrange
       participant.validateParticipant = sandbox.stub().resolves({})
-      oracle.oracleRequest = sandbox.stub().resolves({})
+      oracle.oracleRequest = sandbox.stub().resolves(undefined)
+      participant.sendRequest = sandbox.stub()
       participant.sendErrorToParticipant = sandbox.stub()
       const headers = {
         accept: 'application/vnd.interoperability.participants+json;version=1',
@@ -534,16 +569,18 @@ describe('participant Tests', () => {
       await participantsDomain.putParticipantsByTypeAndID(headers, params, method, payload)
 
       // Assert
+      expect(participant.sendRequest.callCount).toBe(0)
       expect(participant.sendErrorToParticipant.callCount).toBe(1)
       const firstCallArgs = participant.sendErrorToParticipant.getCall(0).args
       expect(firstCallArgs[0]).toBe('fsp1')
     })
 
-    it('handles the case where SubId is supplied but `oracleRequest` returns has no response.data', async () => {
+    it('sends an error callback when SubId is supplied but `oracleRequest` returns no response', async () => {
       expect.hasAssertions()
       // Arrange
       participant.validateParticipant = sandbox.stub().resolves({})
-      oracle.oracleRequest = sandbox.stub().resolves({})
+      oracle.oracleRequest = sandbox.stub().resolves(undefined)
+      participant.sendRequest = sandbox.stub()
       participant.sendErrorToParticipant = sandbox.stub()
       const expectedErrorCallbackEndpointType = Enums.EndPoints.FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_SUB_ID_PUT_ERROR
       const headers = {
@@ -568,6 +605,7 @@ describe('participant Tests', () => {
       await participantsDomain.putParticipantsByTypeAndID(headers, params, method, payload)
 
       // Assert
+      expect(participant.sendRequest.callCount).toBe(0)
       expect(participant.sendErrorToParticipant.callCount).toBe(1)
       const firstCallArgs = participant.sendErrorToParticipant.getCall(0).args
       expect(firstCallArgs[0]).toBe('fsp1')

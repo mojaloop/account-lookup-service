@@ -63,6 +63,12 @@ app.put('/parties/:type/:id/error', (req: Request, res: Response) => {
     .json({ success: true });
 });
 
+// The participants' callback endpoint for PUT /participants/... and its /error variants. Without a 2xx answer the ALS
+// takes its callback for failed and sends an error callback too.
+app.put('/participants/*', (req: Request, res: Response) => {
+  res.status(200).end();
+});
+
 // Stateful oracle, mirroring als-msisdn-oracle-svc (src/model/MSISDN/PartyMapItem.ts) with
 // mojaloop/als-msisdn-oracle-svc#55, which scopes a PUT or DELETE without a subId to the record without subId:
 // - one record per (type, id, subId), where '' means "no subId";

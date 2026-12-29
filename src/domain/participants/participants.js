@@ -244,7 +244,7 @@ const putParticipantsByTypeAndID = async (headers, params, method, payload) => {
       if (requesterParticipantModel) {
         step = 'oracleRequest-2'
         const response = await oracle.oracleRequest(headers, method, params, undefined, payload)
-        if (response && response.data) {
+        if (response) {
           const responsePayload = {
             partyList: [
               {

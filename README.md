@@ -198,12 +198,13 @@ through `PUT /participants/{Type}/{ID}` and its `{SubId}` variant:
 - an update from another participant gets a `3003` error callback, the oracle record keeps its owner, and a later
   `GET /parties` from a third participant is still forwarded to the owner;
 - an update whose body `fspId` differs from `FSPIOP-Source` gets a `3100` error callback, and the oracle is not called;
-- the owner can update its own mapping: the oracle receives the ownership read, then the `PUT`;
+- the owner can update its own mapping: the oracle receives the ownership read, then the `PUT`, and the owner gets the
+  confirmation `PUT /participants/{Type}/{ID}` although the oracle answers with an empty `200`;
 - the same holds for a mapping registered with a `SubId`;
 - `DELETE /participants/{Type}/{ID}/{SubId}` removes that `SubId`'s mapping only, through the oracle's `/{SubId}`
   route, and leaves the mapping without `SubId` in place;
-- the confirmation of a `POST /participants/{Type}/{ID}` goes to the participant that sent it, from the hub, also when
-  the request names another `FSPIOP-Destination`.
+- the confirmation of a `POST` or `PUT` goes to the participant that sent it, from the hub, also when the request names
+  another `FSPIOP-Destination`.
 
 The suite uses the `ACCOUNT_ID` party id type and registers its own oracle and three participants. The oracle and the
 participants' callback endpoints all point at the mock proxy (`docker/mock-proxy`). It records every request it
