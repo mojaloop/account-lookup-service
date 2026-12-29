@@ -60,6 +60,78 @@ ignore:
       the only fix, 8.1.0, is ESM-only and pairs with css-select 7. Reachable at runtime only through the
       APIDocumentation plugin, where shins runs one fixed selector over the service's own OpenAPI docs, so no request
       data reaches it. Mirrors audit-ci.jsonc (expiry 2027-01-31).
+  - vulnerability: GHSA-42h4-gpjh-8xhf
+    include-aliases: true
+    reason: >-
+      domutils >=1.3.0 <=4.0.2, high: excessive CPU in removeSubsets() on deeply nested or wide documents.
+      domutils 3.2.2 comes through @mojaloop/central-services-shared > shins > cheerio 1.2.0 / sanitize-html
+      2.17.5. The only fix, 4.1.0, is ESM-only, which jest 29 (pinned in .ncurc.yaml) cannot load. Reachable at
+      runtime only through the central-services-shared APIDocumentation plugin (registered when
+      API_DOC_ENDPOINTS_ENABLED is on, the default), where shins renders the service's own OpenAPI document; no
+      request data reaches it. Mirrors audit-ci.jsonc (expiry 2027-01-31).
+  - vulnerability: GHSA-f3vc-4w2g-4762
+    include-aliases: true
+    reason: >-
+      domutils >=1.1.0 <=4.0.2, moderate: deeply nested documents overflow the call stack during text
+      extraction. domutils 3.2.2 comes through @mojaloop/central-services-shared > shins > cheerio 1.2.0 /
+      sanitize-html 2.17.5. The only fix, 4.1.0, is ESM-only, which jest 29 (pinned in .ncurc.yaml) cannot load.
+      Reachable at runtime only through the central-services-shared APIDocumentation plugin (registered when
+      API_DOC_ENDPOINTS_ENABLED is on, the default), where shins renders the service's own OpenAPI document; no
+      request data reaches it. Mirrors audit-ci.jsonc (expiry 2027-01-31).
+  - vulnerability: GHSA-5pwf-qwq7-cwxj
+    include-aliases: true
+    reason: >-
+      domutils >=1.0.0 <=4.0.2, moderate: deeply nested documents overflow the call stack in findOne(),
+      existsOne() and getElementById(). domutils 3.2.2 comes through @mojaloop/central-services-shared > shins >
+      cheerio 1.2.0 / sanitize-html 2.17.5. The only fix, 4.1.0, is ESM-only, which jest 29 (pinned in
+      .ncurc.yaml) cannot load. Reachable at runtime only through the central-services-shared APIDocumentation
+      plugin (registered when API_DOC_ENDPOINTS_ENABLED is on, the default), where shins renders the service's
+      own OpenAPI document; no request data reaches it. Mirrors audit-ci.jsonc (expiry 2027-01-31).
+  - vulnerability: GHSA-pvqx-4ghw-x6gp
+    include-aliases: true
+    reason: >-
+      domutils >=1.5.0 <=4.0.2, moderate: quadratic time comparing the positions of deeply nested nodes.
+      domutils 3.2.2 comes through @mojaloop/central-services-shared > shins > cheerio 1.2.0 / sanitize-html
+      2.17.5. The only fix, 4.1.0, is ESM-only, which jest 29 (pinned in .ncurc.yaml) cannot load. Reachable at
+      runtime only through the central-services-shared APIDocumentation plugin (registered when
+      API_DOC_ENDPOINTS_ENABLED is on, the default), where shins renders the service's own OpenAPI document; no
+      request data reaches it. Mirrors audit-ci.jsonc (expiry 2027-01-31).
+  - vulnerability: GHSA-67qx-9g9r-35qr
+    include-aliases: true
+    reason: >-
+      domutils >=2.8.0 <=4.0.2, high: nested feed items multiply media objects in getFeed(). domutils 3.2.2
+      comes through @mojaloop/central-services-shared > shins > cheerio 1.2.0 / sanitize-html 2.17.5. The only
+      fix, 4.1.0, is ESM-only, which jest 29 (pinned in .ncurc.yaml) cannot load. Reachable at runtime only
+      through the central-services-shared APIDocumentation plugin (registered when API_DOC_ENDPOINTS_ENABLED is
+      on, the default), where shins renders the service's own OpenAPI document; no request data reaches it.
+      Mirrors audit-ci.jsonc (expiry 2027-01-31).
+  - vulnerability: GHSA-wp8c-jm64-5g84
+    include-aliases: true
+    reason: >-
+      parse5 >=7.0.0 <8.1.1, high: denial of service through incorrect low-surrogate pairing. parse5 7.3.0 comes
+      through @mojaloop/central-services-shared > shins > cheerio 1.2.0. The only fix, 8.1.1, is ESM-only, which
+      jest 29 (pinned in .ncurc.yaml) cannot load. Reachable at runtime only through the central-services-shared
+      APIDocumentation plugin (registered when API_DOC_ENDPOINTS_ENABLED is on, the default), where shins
+      renders the service's own OpenAPI document; no request data reaches it. Mirrors audit-ci.jsonc (expiry
+      2027-01-31).
+  - vulnerability: GHSA-qx47-vpjg-465w
+    include-aliases: true
+    reason: >-
+      domutils >=3.1.0 <=4.0.2, moderate: quadratic time in find() and findAll() on deeply nested documents.
+      domutils 3.2.2 comes through @mojaloop/central-services-shared > shins > cheerio 1.2.0 / sanitize-html
+      2.17.5. The only fix, 4.1.0, is ESM-only, which jest 29 (pinned in .ncurc.yaml) cannot load. Reachable at
+      runtime only through the central-services-shared APIDocumentation plugin (registered when
+      API_DOC_ENDPOINTS_ENABLED is on, the default), where shins renders the service's own OpenAPI document; no
+      request data reaches it. Mirrors audit-ci.jsonc (expiry 2027-01-31).
+  - vulnerability: GHSA-8g6g-w2rq-xcmc
+    include-aliases: true
+    reason: >-
+      sanitize-html <2.18.2, moderate: a SMIL attributeName with an extra colon allows javascript: URI
+      injection. Held at 2.17.5 at the root and under shins: 2.17.6+ (including the 2.18.2 fix) pulls ESM-only
+      htmlparser2 12, which jest 29 (pinned in .ncurc.yaml) cannot load. Reachable at runtime only through the
+      central-services-shared APIDocumentation plugin (registered when API_DOC_ENDPOINTS_ENABLED is on, the
+      default), where shins renders the service's own OpenAPI document; no request data reaches it. Mirrors
+      audit-ci.jsonc (expiry 2027-01-31).
 output:
   - table
   - json
