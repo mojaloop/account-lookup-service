@@ -54,9 +54,58 @@
       }
     },
     {
-      "GHSA-c6wh-w8c3-cv3g": {
+      "GHSA-42h4-gpjh-8xhf": {
         "active": true,
-        "notes": "glob <=14.0.5, moderate: an absolute ignore pattern is silently bypassed when the root or cwd path contains braces. Dev-only: glob 7.2.3 comes with jest 29 (pinned in .ncurc.yaml), nyc, istanbul's test-exclude 6 and rimraf 3 under eslint; npm ls --omit=dev finds no glob 7, so the image has none. No 7.x release has the fix; the glob 13 and 14 copies are on 14.0.6 through the overrides. Move with jest 30.",
+        "notes": "domutils >=1.3.0 <=4.0.2, high: excessive CPU in removeSubsets() on deeply nested or wide documents. domutils 3.2.2 comes through @mojaloop/central-services-shared > shins > cheerio 1.2.0 / sanitize-html 2.17.5. The only fix, 4.1.0, is ESM-only, which jest 29 (pinned in .ncurc.yaml) cannot load. Reachable at runtime only through the central-services-shared APIDocumentation plugin (registered when API_DOC_ENDPOINTS_ENABLED is on, the default), where shins renders the service's own OpenAPI document; no request data reaches it. Move once jest 30 is unblocked.",
+        "expiry": "2027-01-31"
+      }
+    },
+    {
+      "GHSA-f3vc-4w2g-4762": {
+        "active": true,
+        "notes": "domutils >=1.1.0 <=4.0.2, moderate: deeply nested documents overflow the call stack during text extraction. domutils 3.2.2 comes through @mojaloop/central-services-shared > shins > cheerio 1.2.0 / sanitize-html 2.17.5. The only fix, 4.1.0, is ESM-only, which jest 29 (pinned in .ncurc.yaml) cannot load. Reachable at runtime only through the central-services-shared APIDocumentation plugin (registered when API_DOC_ENDPOINTS_ENABLED is on, the default), where shins renders the service's own OpenAPI document; no request data reaches it. Move once jest 30 is unblocked.",
+        "expiry": "2027-01-31"
+      }
+    },
+    {
+      "GHSA-5pwf-qwq7-cwxj": {
+        "active": true,
+        "notes": "domutils >=1.0.0 <=4.0.2, moderate: deeply nested documents overflow the call stack in findOne(), existsOne() and getElementById(). domutils 3.2.2 comes through @mojaloop/central-services-shared > shins > cheerio 1.2.0 / sanitize-html 2.17.5. The only fix, 4.1.0, is ESM-only, which jest 29 (pinned in .ncurc.yaml) cannot load. Reachable at runtime only through the central-services-shared APIDocumentation plugin (registered when API_DOC_ENDPOINTS_ENABLED is on, the default), where shins renders the service's own OpenAPI document; no request data reaches it. Move once jest 30 is unblocked.",
+        "expiry": "2027-01-31"
+      }
+    },
+    {
+      "GHSA-pvqx-4ghw-x6gp": {
+        "active": true,
+        "notes": "domutils >=1.5.0 <=4.0.2, moderate: quadratic time comparing the positions of deeply nested nodes. domutils 3.2.2 comes through @mojaloop/central-services-shared > shins > cheerio 1.2.0 / sanitize-html 2.17.5. The only fix, 4.1.0, is ESM-only, which jest 29 (pinned in .ncurc.yaml) cannot load. Reachable at runtime only through the central-services-shared APIDocumentation plugin (registered when API_DOC_ENDPOINTS_ENABLED is on, the default), where shins renders the service's own OpenAPI document; no request data reaches it. Move once jest 30 is unblocked.",
+        "expiry": "2027-01-31"
+      }
+    },
+    {
+      "GHSA-67qx-9g9r-35qr": {
+        "active": true,
+        "notes": "domutils >=2.8.0 <=4.0.2, high: nested feed items multiply media objects in getFeed(). domutils 3.2.2 comes through @mojaloop/central-services-shared > shins > cheerio 1.2.0 / sanitize-html 2.17.5. The only fix, 4.1.0, is ESM-only, which jest 29 (pinned in .ncurc.yaml) cannot load. Reachable at runtime only through the central-services-shared APIDocumentation plugin (registered when API_DOC_ENDPOINTS_ENABLED is on, the default), where shins renders the service's own OpenAPI document; no request data reaches it. Move once jest 30 is unblocked.",
+        "expiry": "2027-01-31"
+      }
+    },
+    {
+      "GHSA-wp8c-jm64-5g84": {
+        "active": true,
+        "notes": "parse5 >=7.0.0 <8.1.1, high: denial of service through incorrect low-surrogate pairing. parse5 7.3.0 comes through @mojaloop/central-services-shared > shins > cheerio 1.2.0. The only fix, 8.1.1, is ESM-only, which jest 29 (pinned in .ncurc.yaml) cannot load. Reachable at runtime only through the central-services-shared APIDocumentation plugin (registered when API_DOC_ENDPOINTS_ENABLED is on, the default), where shins renders the service's own OpenAPI document; no request data reaches it. Move once jest 30 is unblocked.",
+        "expiry": "2027-01-31"
+      }
+    },
+    {
+      "GHSA-qx47-vpjg-465w": {
+        "active": true,
+        "notes": "domutils >=3.1.0 <=4.0.2, moderate: quadratic time in find() and findAll() on deeply nested documents. domutils 3.2.2 comes through @mojaloop/central-services-shared > shins > cheerio 1.2.0 / sanitize-html 2.17.5. The only fix, 4.1.0, is ESM-only, which jest 29 (pinned in .ncurc.yaml) cannot load. Reachable at runtime only through the central-services-shared APIDocumentation plugin (registered when API_DOC_ENDPOINTS_ENABLED is on, the default), where shins renders the service's own OpenAPI document; no request data reaches it. Move once jest 30 is unblocked.",
+        "expiry": "2027-01-31"
+      }
+    },
+    {
+      "GHSA-8g6g-w2rq-xcmc": {
+        "active": true,
+        "notes": "sanitize-html <2.18.2, moderate: a SMIL attributeName with an extra colon allows javascript: URI injection. Held at 2.17.5 at the root and under shins: 2.17.6+ (including the 2.18.2 fix) pulls ESM-only htmlparser2 12, which jest 29 (pinned in .ncurc.yaml) cannot load. Reachable at runtime only through the central-services-shared APIDocumentation plugin (registered when API_DOC_ENDPOINTS_ENABLED is on, the default), where shins renders the service's own OpenAPI document; no request data reaches it. Move once jest 30 is unblocked.",
         "expiry": "2027-01-31"
       }
     }

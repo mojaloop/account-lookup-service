@@ -22,7 +22,9 @@
  --------------
  **********/
 
+const { setTimeout } = require('node:timers/promises')
 const { Enum } = require('@mojaloop/central-services-shared')
+const { HUB_NAME } = require('#src/lib/config')
 const fixtures = require('../../fixtures')
 const { AlsApiClient, ProxyApiClient, onboarding } = require('../../util')
 
@@ -47,15 +49,15 @@ const newPartyId = () => `acc${runId}${++partyCount}`
 
 const participantsPath = (partyId, subId) => `/participants/${PARTY_ID_TYPE}/${partyId}${subId ? `/${subId}` : ''}`
 
-const registerParty = ({ source, partyId, subId }) => alsClient.sendRequest({
+const registerParty = ({ source, partyId, subId, destination = '' }) => alsClient.sendRequest({
   method: 'POST',
   url: participantsPath(partyId, subId),
-  headers: fixtures.participantsCallHeadersDto({ source, destination: '' }),
+  headers: fixtures.participantsCallHeadersDto({ source, destination }),
   body: { fspId: source, currency: 'EUR' }
 })
 
-const updateParty = ({ source, partyId, subId, fspId }) => {
-  const { accept, ...headers } = fixtures.participantsCallHeadersDto({ source, destination: '' }) // FSPIOP PUTs carry no Accept
+const updateParty = ({ source, partyId, subId, fspId, destination = '' }) => {
+  const { accept, ...headers } = fixtures.participantsCallHeadersDto({ source, destination }) // FSPIOP PUTs carry no Accept
   return alsClient.sendRequest({
     method: 'PUT',
     url: participantsPath(partyId, subId),
@@ -72,6 +74,19 @@ const deleteParty = ({ source, partyId, subId }) => alsClient.sendRequest({
 
 const isCallbackTo = (fspId, path, method = 'PUT') => entry =>
   entry.method === method && entry.path === path && entry.headers[Headers.FSPIOP.DESTINATION] === fspId
+
+// source and destination of every callback the mock proxy received at this path
+const callbacksAt = (history, path) => history
+  .filter(entry => entry.method === 'PUT' && entry.path === path)
+  .map(({ headers }) => ({ from: headers[Headers.FSPIOP.SOURCE], to: headers[Headers.FSPIOP.DESTINATION] }))
+
+// The history once the first callback for this path has arrived, plus a pause: the ALS sends the error callback of a
+// failed confirmation after the confirmation itself
+const historyAfterCallback = async (path) => {
+  await proxyClient.waitForHistoryEntry(entry => entry.method === 'PUT' && entry.path.startsWith(path))
+  await setTimeout(1_000)
+  return proxyClient.getHistory()
+}
 
 const oracleOwners = async partyId => (await proxyClient.getOracleRecords())
   .filter(record => record.type === PARTY_ID_TYPE && record.id === partyId)
@@ -149,9 +164,15 @@ describe('Participant mapping ownership -->', () => {
 
     await updateParty({ source: DFSP_B, partyId, fspId: DFSP_B })
 
-    // The callback ALS sends after the oracle's empty 200 response is not asserted here
-    const history = await proxyClient.waitForHistoryEntry(entry => entry.method === 'PUT' && entry.path === `/oracle${participantsPath(partyId)}`)
+    // the oracle answers the update with an empty 200
+    const path = participantsPath(partyId)
+    const history = await historyAfterCallback(path)
     expect(oracleCalls(history, partyId)).toEqual(['GET', 'PUT']) // the ownership read, then the update
+    expect(callbacksAt(history, path)).toEqual([{ from: HUB_NAME, to: DFSP_B }])
+    expect(callbacksAt(history, `${path}/error`)).toEqual([])
+    expect(history.find(isCallbackTo(DFSP_B, path)).body.partyList).toEqual([
+      { partyIdType: PARTY_ID_TYPE, partyIdentifier: partyId, fspId: DFSP_B }
+    ])
     expect(await oracleOwners(partyId)).toEqual([{ subId: '', fspId: DFSP_B }])
   })
 
@@ -179,6 +200,31 @@ describe('Participant mapping ownership -->', () => {
     await deleteParty({ source: DFSP_B, partyId, subId })
 
     await proxyClient.waitForHistoryEntry(isCallbackTo(DFSP_B, participantsPath(partyId, subId)))
+    expect(await oracleOwners(partyId)).toEqual([{ subId: '', fspId: DFSP_B }])
+  })
+
+  test('should send the confirmation of an update to the requester, whatever FSPIOP-Destination it names', async () => {
+    const partyId = newPartyId()
+    const subId = 'S1'
+    const path = participantsPath(partyId, subId)
+    await registerPartyAndWait({ source: DFSP_B, partyId, subId })
+
+    await updateParty({ source: DFSP_B, partyId, subId, fspId: DFSP_B, destination: DFSP_C })
+
+    const history = await historyAfterCallback(path)
+    expect(callbacksAt(history, path)).toEqual([{ from: HUB_NAME, to: DFSP_B }])
+    expect(callbacksAt(history, `${path}/error`)).toEqual([])
+  })
+
+  test('should send the confirmation of a registration to the requester, whatever FSPIOP-Destination it names', async () => {
+    const partyId = newPartyId()
+    const path = participantsPath(partyId)
+
+    await registerParty({ source: DFSP_B, partyId, destination: DFSP_C })
+
+    const history = await historyAfterCallback(path)
+    expect(callbacksAt(history, path)).toEqual([{ from: HUB_NAME, to: DFSP_B }])
+    expect(callbacksAt(history, `${path}/error`)).toEqual([])
     expect(await oracleOwners(partyId)).toEqual([{ subId: '', fspId: DFSP_B }])
   })
 })
