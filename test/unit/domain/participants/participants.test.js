@@ -376,7 +376,8 @@ describe('participant Tests', () => {
       // Assert
       expect(participant.sendRequest.callCount).toBe(1)
       const firstCallArgs = participant.sendRequest.getCall(0).args
-      expect(firstCallArgs[0][Enums.Http.Headers.FSPIOP.DESTINATION]).toBe(Config.HUB_NAME)
+      expect(firstCallArgs[0][Enums.Http.Headers.FSPIOP.DESTINATION]).toBe('fsp1')
+      expect(firstCallArgs[1]).toBe('fsp1')
     })
 
     it('sends put request to the participant with SubId', async () => {
@@ -416,7 +417,8 @@ describe('participant Tests', () => {
       // Assert
       expect(participant.sendRequest.callCount).toBe(1)
       const firstCallArgs = participant.sendRequest.getCall(0).args
-      expect(firstCallArgs[0][Enums.Http.Headers.FSPIOP.DESTINATION]).toBe(Config.HUB_NAME)
+      expect(firstCallArgs[0][Enums.Http.Headers.FSPIOP.DESTINATION]).toBe('fsp1')
+      expect(firstCallArgs[1]).toBe('fsp1')
       expect(firstCallArgs[2]).toBe(expectedCallbackEndpointType)
       expect(firstCallArgs[4].partyList[0].partySubIdOrType).toBe('subId')
     })
@@ -701,6 +703,74 @@ describe('participant Tests', () => {
     })
   })
 
+  describe('recipient of the confirmation callback', () => {
+    const headers = Object.freeze({
+      accept: 'application/vnd.interoperability.participants+json;version=1',
+      'content-type': 'application/vnd.interoperability.participants+json;version=1.1',
+      date: '2019-05-24 08:52:19',
+      'fspiop-source': 'fsp1'
+    })
+    const params = Object.freeze({ ID: '123456', Type: 'MSISDN' })
+    const paramsWithSubId = Object.freeze({ ...params, SubId: 'subId' })
+    const requestId = '1234-5678'
+    const payload = () => ({ fspId: 'fsp1', currency: 'USD' })
+    const batchPayload = () => ({ requestId, currency: 'USD', partyList: [{ fspId: 'fsp1', partyIdType: 'MSISDN', partyIdentifier: '123456' }] })
+    const { FspEndpointTypes } = Enums.EndPoints
+
+    const operations = [
+      ['PUT', h => participantsDomain.putParticipantsByTypeAndID(h, params, 'put', payload()), FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_PUT],
+      ['PUT with SubId', h => participantsDomain.putParticipantsByTypeAndID(h, paramsWithSubId, 'put', payload()), FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_SUB_ID_PUT],
+      ['POST', h => participantsDomain.postParticipants(h, 'post', params, payload()), FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_PUT],
+      ['POST with SubId', h => participantsDomain.postParticipants(h, 'post', paramsWithSubId, payload()), FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_SUB_ID_PUT],
+      ['batch POST', h => participantsDomain.postParticipantsBatch(h, 'post', batchPayload()), FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_BATCH_PUT],
+      ['DELETE', h => participantsDomain.deleteParticipants(h, params, 'delete', {}), FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_PUT]
+    ]
+    const destinations = [
+      ['names another FSP', { 'fspiop-destination': 'fsp3' }],
+      ['is empty', { 'fspiop-destination': '' }],
+      ['is absent', {}]
+    ]
+    const cases = operations.flatMap(([name, act, endpointType]) => destinations
+      .map(([destination, extraHeaders]) => [name, destination, act, { ...headers, ...extraHeaders }, endpointType]))
+
+    let sandbox
+
+    beforeEach(() => {
+      sandbox = Sinon.createSandbox()
+      participant.validateParticipant = sandbox.stub().resolves({})
+      participant.sendRequest = sandbox.stub().resolves()
+      participant.sendErrorToParticipant = sandbox.stub().resolves()
+      oracle.oracleRequest = sandbox.stub().resolves({ status: 201, data: { partyList: [{ fspId: 'fsp1' }] } })
+      oracle.oracleBatchRequest = sandbox.stub().resolves({ data: { partyList: [{ partyId: { fspId: 'fsp1' } }] } })
+    })
+
+    afterEach(() => {
+      sandbox.restore()
+    })
+
+    it.each(cases)('sends the confirmation of a %s to the requester, from the hub, when fspiop-destination %s', async (_, __, act, requestHeaders, endpointType) => {
+      await act(requestHeaders)
+
+      expect(participant.sendErrorToParticipant.callCount).toBe(0)
+      expect(participant.sendRequest.callCount).toBe(1)
+      const [callbackHeaders, sendTo, callbackEndpointType] = participant.sendRequest.getCall(0).args
+      expect(sendTo).toBe('fsp1')
+      expect(callbackEndpointType).toBe(endpointType)
+      expect(callbackHeaders).toEqual({
+        ...headers,
+        [Headers.FSPIOP.SOURCE]: Config.HUB_NAME,
+        [Headers.FSPIOP.DESTINATION]: 'fsp1'
+      })
+    })
+
+    it('names the callback path in fspiop-uri when a batch POST carries that header', async () => {
+      await participantsDomain.postParticipantsBatch({ ...headers, [Headers.FSPIOP.URI]: '/participants' }, 'post', batchPayload())
+
+      const [callbackHeaders] = participant.sendRequest.getCall(0).args
+      expect(callbackHeaders[Headers.FSPIOP.URI]).toBe(`/participants/${requestId}`)
+    })
+  })
+
   describe('putParticipantsErrorByTypeAndID', () => {
     let sandbox
 
@@ -974,7 +1044,8 @@ describe('participant Tests', () => {
       // Assert
       expect(participant.sendRequest.callCount).toBe(1)
       const firstCallArgs = participant.sendRequest.getCall(0).args
-      expect(firstCallArgs[0][Enums.Http.Headers.FSPIOP.DESTINATION]).toBe(Config.HUB_NAME)
+      expect(firstCallArgs[0][Enums.Http.Headers.FSPIOP.DESTINATION]).toBe('fsp1')
+      expect(firstCallArgs[1]).toBe('fsp1')
     })
 
     it('sends the request to the participant with SubId', async () => {
@@ -1014,7 +1085,8 @@ describe('participant Tests', () => {
       // Assert
       expect(participant.sendRequest.callCount).toBe(1)
       const firstCallArgs = participant.sendRequest.getCall(0).args
-      expect(firstCallArgs[0][Enums.Http.Headers.FSPIOP.DESTINATION]).toBe(Config.HUB_NAME)
+      expect(firstCallArgs[0][Enums.Http.Headers.FSPIOP.DESTINATION]).toBe('fsp1')
+      expect(firstCallArgs[1]).toBe('fsp1')
       expect(firstCallArgs[2]).toBe(expectedCallbackEndpointType)
       expect(firstCallArgs[4].partyList[0].partySubIdOrType).toBe('subId')
     })

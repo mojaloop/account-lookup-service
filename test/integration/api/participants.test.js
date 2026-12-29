@@ -23,6 +23,7 @@
  **********/
 
 const { Enum } = require('@mojaloop/central-services-shared')
+const { HUB_NAME } = require('#src/lib/config')
 const fixtures = require('../../fixtures')
 const { AlsApiClient, ProxyApiClient, onboarding } = require('../../util')
 
@@ -47,10 +48,10 @@ const newPartyId = () => `acc${runId}${++partyCount}`
 
 const participantsPath = (partyId, subId) => `/participants/${PARTY_ID_TYPE}/${partyId}${subId ? `/${subId}` : ''}`
 
-const registerParty = ({ source, partyId, subId }) => alsClient.sendRequest({
+const registerParty = ({ source, partyId, subId, destination = '' }) => alsClient.sendRequest({
   method: 'POST',
   url: participantsPath(partyId, subId),
-  headers: fixtures.participantsCallHeadersDto({ source, destination: '' }),
+  headers: fixtures.participantsCallHeadersDto({ source, destination }),
   body: { fspId: source, currency: 'EUR' }
 })
 
@@ -72,6 +73,11 @@ const deleteParty = ({ source, partyId, subId }) => alsClient.sendRequest({
 
 const isCallbackTo = (fspId, path, method = 'PUT') => entry =>
   entry.method === method && entry.path === path && entry.headers[Headers.FSPIOP.DESTINATION] === fspId
+
+// source and destination of every callback the mock proxy received at this path
+const callbacksAt = (history, path) => history
+  .filter(entry => entry.method === 'PUT' && entry.path === path)
+  .map(({ headers }) => ({ from: headers[Headers.FSPIOP.SOURCE], to: headers[Headers.FSPIOP.DESTINATION] }))
 
 const oracleOwners = async partyId => (await proxyClient.getOracleRecords())
   .filter(record => record.type === PARTY_ID_TYPE && record.id === partyId)
@@ -179,6 +185,17 @@ describe('Participant mapping ownership -->', () => {
     await deleteParty({ source: DFSP_B, partyId, subId })
 
     await proxyClient.waitForHistoryEntry(isCallbackTo(DFSP_B, participantsPath(partyId, subId)))
+    expect(await oracleOwners(partyId)).toEqual([{ subId: '', fspId: DFSP_B }])
+  })
+
+  test('should send the confirmation of a registration to the requester, whatever FSPIOP-Destination it names', async () => {
+    const partyId = newPartyId()
+    const path = participantsPath(partyId)
+
+    await registerParty({ source: DFSP_B, partyId, destination: DFSP_C })
+
+    const history = await proxyClient.waitForHistoryEntry(entry => entry.method === 'PUT' && entry.path === path)
+    expect(callbacksAt(history, path)).toEqual([{ from: HUB_NAME, to: DFSP_B }])
     expect(await oracleOwners(partyId)).toEqual([{ subId: '', fspId: DFSP_B }])
   })
 })

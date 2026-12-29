@@ -201,7 +201,9 @@ through `PUT /participants/{Type}/{ID}` and its `{SubId}` variant:
 - the owner can update its own mapping: the oracle receives the ownership read, then the `PUT`;
 - the same holds for a mapping registered with a `SubId`;
 - `DELETE /participants/{Type}/{ID}/{SubId}` removes that `SubId`'s mapping only, through the oracle's `/{SubId}`
-  route, and leaves the mapping without `SubId` in place.
+  route, and leaves the mapping without `SubId` in place;
+- the confirmation of a `POST /participants/{Type}/{ID}` goes to the participant that sent it, from the hub, also when
+  the request names another `FSPIOP-Destination`.
 
 The suite uses the `ACCOUNT_ID` party id type and registers its own oracle and three participants. The oracle and the
 participants' callback endpoints all point at the mock proxy (`docker/mock-proxy`). It records every request it

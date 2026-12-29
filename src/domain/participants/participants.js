@@ -81,6 +81,19 @@ const assertFspIdMatchesSource = (headers, payload) => {
 }
 
 /**
+ * @function createConfirmationHeaders
+ * @description The confirmation of a write goes from the hub to the FSP that requested the write, whatever
+ *  fspiop-destination the request named
+ * @param {object} headers - incoming http request headers
+ * @returns {object} headers of the confirmation callback
+ */
+const createConfirmationHeaders = (headers) => ({
+  ...headers,
+  [Enums.Http.Headers.FSPIOP.SOURCE]: Config.HUB_NAME,
+  [Enums.Http.Headers.FSPIOP.DESTINATION]: headers[Enums.Http.Headers.FSPIOP.SOURCE]
+})
+
+/**
  * @function getParticipantsByTypeAndID
  *
  * @description sends request to applicable oracle based on type and sends results back to requester
@@ -250,13 +263,8 @@ const putParticipantsByTypeAndID = async (headers, params, method, payload) => {
             partyIdentifier: params.ID
           }
           options = partySubIdOrType ? { ...options, partySubIdOrType } : options
-          const clonedHeaders = { ...headers }
-          if (!clonedHeaders[Enums.Http.Headers.FSPIOP.DESTINATION] || clonedHeaders[Enums.Http.Headers.FSPIOP.DESTINATION] === '') {
-            clonedHeaders[Enums.Http.Headers.FSPIOP.DESTINATION] = payload.fspId
-            clonedHeaders[Enums.Http.Headers.FSPIOP.SOURCE] = Config.HUB_NAME
-          }
           step = 'sendRequest-3'
-          await participant.sendRequest(clonedHeaders, clonedHeaders[Enums.Http.Headers.FSPIOP.DESTINATION], callbackEndpointType, Enums.Http.RestMethods.PUT, responsePayload, options)
+          await participant.sendRequest(createConfirmationHeaders(headers), headers[Enums.Http.Headers.FSPIOP.SOURCE], callbackEndpointType, Enums.Http.RestMethods.PUT, responsePayload, options)
         } else {
           step = 'sendErrorToParticipant-4'
           await participant.sendErrorToParticipant(headers[Enums.Http.Headers.FSPIOP.SOURCE], errorCallbackEndpointType,
@@ -426,13 +434,8 @@ const postParticipants = async (headers, method, params, payload, span) => {
             partyIdentifier: params.ID
           }
           options = partySubIdOrType ? { ...options, partySubIdOrType } : options
-          const clonedHeaders = { ...headers }
-          if (!clonedHeaders[Enums.Http.Headers.FSPIOP.DESTINATION] || clonedHeaders[Enums.Http.Headers.FSPIOP.DESTINATION] === '') {
-            clonedHeaders[Enums.Http.Headers.FSPIOP.DESTINATION] = payload.fspId
-            clonedHeaders[Enums.Http.Headers.FSPIOP.SOURCE] = Config.HUB_NAME
-          }
           step = 'sendRequest-3'
-          await participant.sendRequest(clonedHeaders, clonedHeaders[Enums.Http.Headers.FSPIOP.DESTINATION], callbackEndpointType, Enums.Http.RestMethods.PUT, responsePayload, options, childSpan)
+          await participant.sendRequest(createConfirmationHeaders(headers), headers[Enums.Http.Headers.FSPIOP.SOURCE], callbackEndpointType, Enums.Http.RestMethods.PUT, responsePayload, options, childSpan)
           if (childSpan && !childSpan.isFinished) {
             await childSpan.finish()
           }
@@ -567,12 +570,12 @@ const postParticipantsBatch = async (headers, method, requestPayload, span) => {
       partyList: overallReturnList,
       currency: requestPayload.currency
     }
-    const clonedHeaders = { ...headers }
-    if (!clonedHeaders[Enums.Http.Headers.FSPIOP.DESTINATION] || clonedHeaders[Enums.Http.Headers.FSPIOP.DESTINATION] === '') {
-      clonedHeaders[Enums.Http.Headers.FSPIOP.DESTINATION] = headers[Enums.Http.Headers.FSPIOP.SOURCE]
-      clonedHeaders[Enums.Http.Headers.FSPIOP.SOURCE] = Config.HUB_NAME
+    const callbackHeaders = createConfirmationHeaders(headers)
+    if (callbackHeaders[Enums.Http.Headers.FSPIOP.URI]) {
+      // the request was sent to /participants, the callback goes to /participants/{requestId}
+      callbackHeaders[Enums.Http.Headers.FSPIOP.URI] = `/participants/${requestId}`
     }
-    await participant.sendRequest(clonedHeaders, clonedHeaders[Enums.Http.Headers.FSPIOP.DESTINATION], Enums.EndPoints.FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_BATCH_PUT, Enums.Http.RestMethods.PUT, payload, { requestId }, childSpan)
+    await participant.sendRequest(callbackHeaders, headers[Enums.Http.Headers.FSPIOP.SOURCE], Enums.EndPoints.FspEndpointTypes.FSPIOP_CALLBACK_URL_PARTICIPANT_BATCH_PUT, Enums.Http.RestMethods.PUT, payload, { requestId }, childSpan)
     if (childSpan && !childSpan.isFinished) {
       await childSpan.finish()
     }
@@ -646,11 +649,8 @@ const deleteParticipants = async (headers, params, method, query) => {
             partyIdentifier: params.ID
           }
           options = partySubIdOrType ? { ...options, partySubIdOrType } : options
-          const clonedHeaders = { ...headers }
-          clonedHeaders[Enums.Http.Headers.FSPIOP.DESTINATION] = headers[Enums.Http.Headers.FSPIOP.SOURCE]
-          clonedHeaders[Enums.Http.Headers.FSPIOP.SOURCE] = Config.HUB_NAME
           step = 'sendRequest-3'
-          await participant.sendRequest(clonedHeaders, clonedHeaders[Enums.Http.Headers.FSPIOP.DESTINATION], callbackEndpointType, Enums.Http.RestMethods.PUT, responsePayload, options)
+          await participant.sendRequest(createConfirmationHeaders(headers), headers[Enums.Http.Headers.FSPIOP.SOURCE], callbackEndpointType, Enums.Http.RestMethods.PUT, responsePayload, options)
         } else {
           step = 'sendErrorToParticipant-4'
           await participant.sendErrorToParticipant(headers[Enums.Http.Headers.FSPIOP.SOURCE], errorCallbackEndpointType,
